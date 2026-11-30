@@ -9,8 +9,8 @@ const BENEFITS = [
   },
   {
     icon: Truck,
-    title: "Entrega para todo o Brasil",
-    description: "Receba com comodidade.",
+    title: "Entrega em Brasília",
+    description: "Só em Brasília, com comodidade.",
   },
   {
     icon: CreditCard,

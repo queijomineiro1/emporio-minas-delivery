@@ -8,9 +8,13 @@ interface ProductCardProps {
   product: Product;
   onAdd: (product: Product, cardRef: React.RefObject<HTMLDivElement>) => void;
   onRemove?: () => void;
+  /** Vitrine do delivery: quando definido, o clique no card e no botão
+   *  ADICIONAR abre o modal do produto em vez de navegar ou adicionar
+   *  direto. Sem ele, mantém o comportamento antigo (página de produto). */
+  onSelect?: (product: Product) => void;
 }
 
-const ProductCard = ({ product, onAdd }: ProductCardProps) => {
+const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
   const [favorite, setFavorite] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -22,6 +26,10 @@ const ProductCard = ({ product, onAdd }: ProductCardProps) => {
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (outOfStock) return;
+    if (onSelect) {
+      onSelect(product);
+      return;
+    }
     onAdd(product, cardRef);
   };
 
@@ -31,6 +39,10 @@ const ProductCard = ({ product, onAdd }: ProductCardProps) => {
   };
 
   const handleCardClick = () => {
+    if (onSelect) {
+      onSelect(product);
+      return;
+    }
     navigate(`/produto/${product.slug}`);
   };
 
