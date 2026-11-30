@@ -58,6 +58,7 @@ import AdminEmailTemplateEditPage from "./pages/admin/AdminEmailTemplateEditPage
 import AdminNossaHistoriaPage from "./pages/admin/AdminNossaHistoriaPage";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const queryClient = new QueryClient();
 
@@ -74,6 +75,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <ScrollToTop />
           <AuthProvider>
           <DeliveryProvider>
           <CartProvider>

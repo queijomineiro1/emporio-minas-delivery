@@ -80,6 +80,9 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: A
               onClick={() => {
                 handleClose();
                 navigate("/carrinho");
+                // Reforço do ScrollToTop global: garante o topo mesmo
+                // com a restauração de scroll do fechamento do modal.
+                window.scrollTo(0, 0);
               }}
               variant="outline"
               className="w-full justify-between rounded-xl h-11 px-4 text-xs sm:text-sm font-semibold border-[#D9CFC0] bg-white hover:bg-[#F5EFEB] text-[#1A1613] transition-colors"
@@ -95,6 +98,7 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: A
               onClick={() => {
                 handleClose();
                 navigate("/checkout");
+                window.scrollTo(0, 0);
               }}
               className="w-full justify-between rounded-xl h-11 px-4 text-xs sm:text-sm font-semibold bg-[#341B0E] hover:bg-[#231209] text-white shadow-xs transition-colors"
             >
