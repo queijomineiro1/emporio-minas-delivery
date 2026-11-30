@@ -85,12 +85,11 @@ Valores pedidos pelo Cristiano só para os testes, em
   avisado no carrinho, que desabilita o botão Finalizar Pedido
   abaixo do mínimo.
 - Área de entrega: "Brasília inteiro".
-- Endereço de retirada: só "Setor Sudoeste, Brasília, DF". O
-  endereço completo (rua, número e CEP) NÃO foi encontrado no site:
-  o site só diz "Minas Gerais, Brasil" na página Contato e
-  "Sediados no Setor Sudoeste em Brasília" na página Nossa História.
-  O Cristiano precisa informar rua, número e CEP antes de ir ao ar.
-  Nenhum endereço foi inventado.
+- Endereço de retirada: "SQSW 300, Projeção 01, Setor Sudoeste,
+  Brasília, DF, CEP 70673-020", valor informado pelo Cristiano em
+  30/11/2026. Ele é o padrão em `src/config/delivery.ts` e pode ser
+  alterado no painel do admin, sem editar código. Veja
+  "Configurações editáveis no painel" abaixo.
 - WhatsApp de pedidos: número pessoal do Cristiano, só para os
   testes. Ele não é o número da loja e precisa ser substituído
   pelo número da loja antes de ir ao ar. O número completo está
@@ -99,14 +98,44 @@ Valores pedidos pelo Cristiano só para os testes, em
 - Impressora: segue sem integração. Só o TODO em
   `src/config/delivery.ts`.
 
+## Configurações editáveis no painel
+
+As configurações do delivery (endereço de retirada, CEP, cidade e
+estado, horário, taxa de entrega, frete grátis acima de, pedido
+mínimo, área de entrega e número do WhatsApp de pedidos) são
+editáveis no painel do admin, em
+`/painel/admin/entregas/delivery` (menu Entregas, item
+"Configurações do Delivery"). A página salva no navegador, na
+chave de localStorage `emporio-delivery-settings`, e as telas da
+loja passam a usar os valores salvos na hora, sem editar código.
+O botão "Restaurar padrões de teste" volta aos padrões de
+`src/config/delivery.ts`. Nada é salvo no Supabase ainda: ao
+limpar os dados do navegador, as configurações voltam aos padrões.
+
+## Prévia no GitHub Pages (ainda não habilitada)
+
+`.github/workflows/pages.yml` faz o build do Vite (Node 20,
+`npm ci --legacy-peer-deps` e `npm run build`) e publica a pasta
+`dist` no GitHub Pages, somente em push na branch `delivery-v1`.
+O Pages ainda NÃO foi habilitado nas configurações do repositório
+e nenhum link de prévia existe ainda: o link será habilitado
+depois, em outra etapa. O domínio final fica com o Cristiano no
+Antigravity. O workflow de FTP da Hostinger (`deploy.yml`) não
+foi alterado.
+
 ## Arquivos criados ou alterados
 
 Criados (v1 + testes):
 
 - `src/config/delivery.ts`: todas as configurações do delivery em um
-  só lugar. Horário, taxa, pedido mínimo, área e WhatsApp agora com
-  os valores de teste pedidos pelo Cristiano; endereço de retirada
-  e impressora seguem pendentes, como descrito acima.
+  só lugar, com os padrões de teste pedidos pelo Cristiano e o
+  endereço de retirada informado por ele em 30/11/2026. Inclui
+  carregar, salvar, validar e restaurar as configurações salvas
+  no painel do admin (chave `emporio-delivery-settings`).
+- `src/pages/admin/AdminDeliverySettingsPage.tsx`: página de
+  Configurações do Delivery no painel do admin, rota
+  `/painel/admin/entregas/delivery`, com os campos editáveis e
+  validação de CEP, taxa e pedido mínimo.
 - `src/data/deliveryTestProducts.ts`: catálogo de teste com os 13
   produtos do site, usado só como fallback quando o Supabase
   retorna erro ou vazio.
@@ -151,8 +180,10 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
 
 ## Pendências a confirmar com o Cristiano
 
-1. Endereço completo de retirada: rua, número e CEP. O site só
-   traz o bairro e a cidade, como descrito acima.
+1. Endereço completo de retirada: agora é o valor informado pelo
+   Cristiano em 30/11/2026 (SQSW 300, Projeção 01, Setor Sudoeste,
+   Brasília, DF, CEP 70673-020) e pode ser alterado no painel do
+   admin, em `/painel/admin/entregas/delivery`.
 2. Número do WhatsApp da loja, para substituir o número de teste
    em `src/config/delivery.ts` antes de ir ao ar.
 3. Impressora. Modelo e conexão ainda não informados. Nenhuma

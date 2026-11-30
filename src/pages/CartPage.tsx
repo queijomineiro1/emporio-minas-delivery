@@ -4,7 +4,7 @@ import { Plus, Minus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
-import { deliveryFeeFor, deliveryFeeLabel, DELIVERY_CONFIG, formatBRL } from "@/config/delivery";
+import { deliveryFeeFor, deliveryFeeLabel, formatBRL } from "@/config/delivery";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -16,18 +16,18 @@ const CartPage = () => {
     updateQuantity, removeItem, setItemObservation,
     appliedCoupon, couponLoading, applyCoupon, removeCoupon,
   } = useCart();
-  const { mode } = useDelivery();
+  const { mode, settings } = useDelivery();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
 
   // Taxa do delivery (v1): retirada é zero; na entrega, o valor
   // confirmado fica em src/config/delivery.ts.
-  const deliveryFee = deliveryFeeFor(subtotal, mode);
+  const deliveryFee = deliveryFeeFor(subtotal, mode, settings);
   const deliveryTotal = Math.max(subtotal + deliveryFee - discount, 0);
   // Pedido mínimo do delivery: já verificado no checkout; aqui ele
   // aparece antes, para o cliente não avançar sem saber.
   const belowMinimumOrder =
-    DELIVERY_CONFIG.minimumOrder > 0 && deliveryTotal < DELIVERY_CONFIG.minimumOrder;
+    settings.minimumOrder > 0 && deliveryTotal < settings.minimumOrder;
 
   const handleApplyCoupon = async () => {
     const message = await applyCoupon(couponInput);
@@ -202,9 +202,9 @@ const CartPage = () => {
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Taxa de entrega</span>
                     <span className="text-foreground text-right">
-                      {deliveryFeeLabel(subtotal, mode) === "Grátis" ? (
+                      {deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
                         <span className="text-accent font-medium">Grátis</span>
-                      ) : deliveryFeeLabel(subtotal, mode) === "A confirmar" ? (
+                      ) : deliveryFeeLabel(subtotal, mode, settings) === "A confirmar" ? (
                         <span className="text-muted-foreground text-xs italic">A confirmar</span>
                       ) : (
                         formatPrice(deliveryFee)
@@ -257,15 +257,15 @@ const CartPage = () => {
                   )}
                 </div>
 
-                {subtotal > 0 && subtotal < 150 && mode === "entrega" && (
+                {subtotal > 0 && subtotal < settings.freeDeliveryThreshold && mode === "entrega" && (
                   <p className="text-xs text-accent mt-3 font-sans-body">
-                    Faltam {formatPrice(150 - subtotal)} para frete grátis!
+                    Faltam {formatPrice(settings.freeDeliveryThreshold - subtotal)} para frete grátis!
                   </p>
                 )}
 
                 {belowMinimumOrder && (
                   <p className="text-xs text-destructive mt-3 font-sans-body">
-                    Pedido mínimo de {formatBRL(DELIVERY_CONFIG.minimumOrder)}.
+                    Pedido mínimo de {formatBRL(settings.minimumOrder)}.
                   </p>
                 )}
 

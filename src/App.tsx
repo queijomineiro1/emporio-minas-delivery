@@ -52,6 +52,7 @@ import AdminTransactionsPage from "./pages/admin/AdminTransactionsPage";
 import AdminShippingMethodsPage from "./pages/admin/AdminShippingMethodsPage";
 import AdminMelhorEnvioPage from "./pages/admin/AdminMelhorEnvioPage";
 import AdminShippingRulesPage from "./pages/admin/AdminShippingRulesPage";
+import AdminDeliverySettingsPage from "./pages/admin/AdminDeliverySettingsPage";
 import AdminEmailsPage from "./pages/admin/AdminEmailsPage";
 import AdminEmailTemplateEditPage from "./pages/admin/AdminEmailTemplateEditPage";
 import AdminNossaHistoriaPage from "./pages/admin/AdminNossaHistoriaPage";
@@ -124,6 +125,7 @@ const App = () => (
               <Route path="entregas/metodos" element={<AdminShippingMethodsPage />} />
               <Route path="entregas/melhor-envio" element={<AdminMelhorEnvioPage />} />
               <Route path="entregas/regras" element={<AdminShippingRulesPage />} />
+              <Route path="entregas/delivery" element={<AdminDeliverySettingsPage />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

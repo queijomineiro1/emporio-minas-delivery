@@ -52,6 +52,7 @@ const shippingSubItems = [
   { title: "Métodos de Entrega", url: "/painel/admin/entregas/metodos" },
   { title: "Melhor Envio", url: "/painel/admin/entregas/melhor-envio" },
   { title: "Faixas e Regras", url: "/painel/admin/entregas/regras" },
+  { title: "Configurações do Delivery", url: "/painel/admin/entregas/delivery" },
 ];
 
 export function AdminSidebar() {

@@ -1,4 +1,4 @@
-import { DELIVERY_CONFIG, formatBRL, type DeliveryMode } from "@/config/delivery";
+import { formatBRL, loadDeliverySettings, type DeliveryMode } from "@/config/delivery";
 
 export type DeliveryPaymentMethod = "dinheiro" | "cartao_maquininha" | "online";
 
@@ -132,7 +132,7 @@ export function buildDeliveryOrderText(order: DeliveryOrder): string {
 
 /** Link do WhatsApp com o texto do pedido. Nulo se o número não estiver configurado. */
 export function buildWhatsAppUrl(order: DeliveryOrder): string | null {
-  const number = DELIVERY_CONFIG.whatsappNumber.replace(/\D/g, "");
+  const number = loadDeliverySettings().whatsappNumber.replace(/\D/g, "");
   if (!number) return null;
   return `https://wa.me/${number}?text=${encodeURIComponent(buildDeliveryOrderText(order))}`;
 }

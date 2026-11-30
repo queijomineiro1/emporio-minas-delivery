@@ -5,8 +5,9 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
+import { useDelivery } from "@/contexts/DeliveryContext";
 import { useToast } from "@/hooks/use-toast";
-import { DELIVERY_CONFIG, formatBRL } from "@/config/delivery";
+import { formatBRL } from "@/config/delivery";
 import {
   buildDeliveryOrderText,
   buildWhatsAppUrl,
@@ -19,6 +20,7 @@ const DeliverySuccessPage = () => {
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { cartCount, cartBounce } = useCart();
+  const { settings } = useDelivery();
   const [order, setOrder] = useState<DeliveryOrder | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -85,9 +87,12 @@ const DeliverySuccessPage = () => {
                 </p>
                 <p className="text-sm text-[#4A4036]">
                   {order.mode === "retirada"
-                    ? DELIVERY_CONFIG.pickupAddressLabel
+                    ? settings.pickupAddressLabel
                     : `${order.address?.street}, ${order.address?.number}, ${order.address?.neighborhood}, ${order.address?.city}/${order.address?.state}`}
                 </p>
+                {order.mode === "retirada" && settings.pickupAddress && (
+                  <p className="text-sm text-[#4A4036]">{settings.pickupAddress}</p>
+                )}
                 {order.scheduledAt && (
                   <p className="text-sm text-[#4A4036]">
                     Agendado para: {new Date(order.scheduledAt).toLocaleString("pt-BR")}

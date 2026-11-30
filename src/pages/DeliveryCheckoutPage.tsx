@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { maskPhone, maskCep } from "@/lib/masks";
 import {
-  DELIVERY_CONFIG,
   deliveryFeeFor,
   deliveryFeeLabel,
   formatBRL,
@@ -46,7 +45,7 @@ const DeliveryCheckoutPage = () => {
     appliedCoupon, couponLoading, applyCoupon, removeCoupon,
     clearCart, updateQuantity, removeItem,
   } = useCart();
-  const { mode } = useDelivery();
+  const { mode, settings } = useDelivery();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -72,7 +71,7 @@ const DeliveryCheckoutPage = () => {
     state: "",
   });
 
-  const deliveryFee = deliveryFeeFor(subtotal, mode);
+  const deliveryFee = deliveryFeeFor(subtotal, mode, settings);
   const total = Math.max(subtotal + deliveryFee - discount, 0);
 
   useEffect(() => {
@@ -118,8 +117,8 @@ const DeliveryCheckoutPage = () => {
       if (scheduleError) nextErrors.scheduledAt = scheduleError;
     }
 
-    if (DELIVERY_CONFIG.minimumOrder > 0 && total < DELIVERY_CONFIG.minimumOrder) {
-      nextErrors.minimum = `Pedido mínimo de ${formatBRL(DELIVERY_CONFIG.minimumOrder)}.`;
+    if (settings.minimumOrder > 0 && total < settings.minimumOrder) {
+      nextErrors.minimum = `Pedido mínimo de ${formatBRL(settings.minimumOrder)}.`;
     }
 
     setErrors(nextErrors);
@@ -220,9 +219,12 @@ const DeliveryCheckoutPage = () => {
                 <p className="text-xs text-muted-foreground mt-1">
                   Para trocar o modo, use o seletor no topo da página.
                   {mode === "retirada"
-                    ? ` ${DELIVERY_CONFIG.pickupAddressLabel}`
-                    : ` ${DELIVERY_CONFIG.deliveryAreaLabel}`}
+                    ? ` ${settings.pickupAddressLabel}`
+                    : ` ${settings.deliveryAreaLabel}`}
                 </p>
+                {mode === "retirada" && settings.pickupAddress && (
+                  <p className="text-xs text-muted-foreground mt-1">{settings.pickupAddress}</p>
+                )}
               </section>
 
               {/* Seus dados */}
@@ -548,7 +550,7 @@ const DeliveryCheckoutPage = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Taxa de entrega</span>
-                    <span>{deliveryFeeLabel(subtotal, mode)}</span>
+                    <span>{deliveryFeeLabel(subtotal, mode, settings)}</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between">
