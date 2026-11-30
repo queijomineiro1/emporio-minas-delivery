@@ -28,6 +28,16 @@ interface ProductDetailModalProps {
   onOpenChange: (open: boolean) => void;
   /** Chamado depois de adicionar, para a vitrine exibir a confirmação. */
   onAdded?: (product: Product, observation: string) => void;
+  /** Quantidade inicial ao abrir; padrão 1 (edição no carrinho passa a atual). */
+  initialQuantity?: number;
+  /** Observação inicial ao abrir; padrão vazia (edição no carrinho passa a atual). */
+  initialObservation?: string;
+  /**
+   * Quando fornecido, confirmar ATUALIZA a linha existente do
+   * carrinho (quantidade + observação) em vez de adicionar um item
+   * novo. Usado pelo carrinho; a vitrine continua usando onAdded.
+   */
+  onConfirm?: (quantity: number, observation: string) => void;
 }
 
 export function formatPrice(value: number): string {
@@ -38,21 +48,22 @@ export function formatPrice(value: number): string {
 // Pages) e da raiz: import.meta.env.BASE_URL já traz a barra final.
 const PLACEHOLDER_IMAGE = `${import.meta.env.BASE_URL}placeholder.svg`;
 
-const ProductDetailModal = ({ product, open, onOpenChange, onAdded }: ProductDetailModalProps) => {
+const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuantity, initialObservation, onConfirm }: ProductDetailModalProps) => {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [observation, setObservation] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
 
-  // Novo produto aberto: começa sempre com 1 unidade, sem observação
-  // e tentando carregar a foto de novo.
+  // Abertura do modal: começa com a quantidade/observação iniciais
+  // (1 e vazia na vitrine; os valores atuais da linha ao editar
+  // no carrinho) e tenta carregar a foto de novo.
   useEffect(() => {
-    if (product) {
-      setQuantity(1);
-      setObservation("");
+    if (product && open) {
+      setQuantity(Math.max(1, initialQuantity ?? 1));
+      setObservation(initialObservation ?? "");
       setImageBroken(false);
     }
-  }, [product?.id]);
+  }, [product?.id, open, initialQuantity, initialObservation]);
 
   if (!product) return null;
 
@@ -60,6 +71,7 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded }: ProductDet
   const hasSale = product.sale_price != null && Number(product.sale_price) > 0;
   const effectivePrice = hasSale ? Number(product.sale_price) : product.price;
   const maxQuantity = Math.max(product.stock, 1);
+  const isEditing = Boolean(onConfirm);
   const description =
     product.description && product.description !== product.name
       ? product.description
@@ -68,6 +80,13 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded }: ProductDet
   const handleAdd = () => {
     if (outOfStock) return;
     const cleanObservation = observation.trim();
+    // Edição no carrinho: quem abriu o modal atualiza a linha
+    // existente (quantidade + observação), sem duplicar o item.
+    if (onConfirm) {
+      onConfirm(quantity, cleanObservation);
+      onOpenChange(false);
+      return;
+    }
     addItem(product, quantity, cleanObservation || undefined);
     onOpenChange(false);
     onAdded?.(product, cleanObservation);
@@ -180,7 +199,7 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded }: ProductDet
               >
                 <ShoppingCart size={16} className="flex-shrink-0" />
                 <span className="min-w-0 break-words">
-                  Adicionar ao carrinho · {formatPrice(effectivePrice * quantity)}
+                  {isEditing ? "Atualizar carrinho" : "Adicionar ao carrinho"} · {formatPrice(effectivePrice * quantity)}
                 </span>
               </Button>
             </div>

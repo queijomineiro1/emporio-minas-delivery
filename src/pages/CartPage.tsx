@@ -6,8 +6,10 @@ import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import { deliveryFeeFor, deliveryFeeLabel, formatBRL } from "@/config/delivery";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
+import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import type { CartItem } from "@/types";
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -19,6 +21,22 @@ const CartPage = () => {
   const { mode, settings } = useDelivery();
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState<string | null>(null);
+  // Item em edição no modal do delivery (foto, observação,
+  // quantidade). Sem navegação para página de produto: clicar na
+  // miniatura ou no nome abre o mesmo modal da vitrine.
+  const [editingItem, setEditingItem] = useState<CartItem | null>(null);
+  const editingCartItem = editingItem
+    ? items.find((i) => i.product.id === editingItem.product.id)
+    : undefined;
+
+  // Confirmar a edição: ATUALIZA a linha existente (quantidade
+  // absoluta + observação), sem duplicar o item no carrinho.
+  const handleEditConfirm = (quantity: number, observation: string) => {
+    if (!editingCartItem) return;
+    updateQuantity(editingCartItem.product.id, quantity);
+    setItemObservation(editingCartItem.product.id, observation);
+    setEditingItem(null);
+  };
 
   // Taxa do delivery (v1): retirada é zero; na entrega, o valor
   // confirmado fica em src/config/delivery.ts.
@@ -99,22 +117,31 @@ const CartPage = () => {
                   transition={{ delay: idx * 0.05 }}
                   className={`flex gap-4 py-5 ${idx > 0 ? "border-t border-border" : ""}`}
                 >
-                  {/* Thumbnail */}
-                  <Link to={`/produto/${item.product.slug}`} className="flex-shrink-0">
+                  {/* Thumbnail: abre o modal de edição do item */}
+                  <button
+                    type="button"
+                    onClick={() => setEditingItem(item)}
+                    aria-label={`Editar ${item.product.name}`}
+                    className="flex-shrink-0 cursor-pointer"
+                  >
                     <img
                       src={item.product.image_url}
                       alt={item.product.name}
                       className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover"
                     />
-                  </Link>
+                  </button>
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
-                    <Link to={`/produto/${item.product.slug}`} className="hover:text-secondary transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => setEditingItem(item)}
+                      className="block w-full text-left hover:text-secondary transition-colors cursor-pointer"
+                    >
                       <h3 className="font-semibold text-foreground text-sm md:text-base truncate">
                         {item.product.name}
                       </h3>
-                    </Link>
+                    </button>
                     <p className="text-xs text-muted-foreground mt-0.5">{item.product.weight}</p>
                     {item.product.sale_price != null && Number(item.product.sale_price) > 0 ? (
                       <div className="flex items-center gap-2 mt-1">
@@ -304,6 +331,18 @@ const CartPage = () => {
           Finalizar Pedido
         </button>
       </div>
+
+      {/* Modal de edição do item (mesmo modal da vitrine) */}
+      <ProductDetailModal
+        product={editingCartItem?.product ?? null}
+        open={!!editingCartItem}
+        onOpenChange={(open) => {
+          if (!open) setEditingItem(null);
+        }}
+        initialQuantity={editingCartItem?.quantity}
+        initialObservation={editingCartItem?.observation}
+        onConfirm={handleEditConfirm}
+      />
 
       <Footer />
     </div>

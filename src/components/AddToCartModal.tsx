@@ -97,7 +97,9 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: A
             <Button
               onClick={() => {
                 handleClose();
-                navigate("/checkout");
+                // Checkout do delivery (sem login/CPF), não o
+                // checkout antigo do e-commerce.
+                navigate("/delivery/checkout");
                 window.scrollTo(0, 0);
               }}
               className="w-full justify-between rounded-xl h-11 px-4 text-xs sm:text-sm font-semibold bg-[#341B0E] hover:bg-[#231209] text-white shadow-xs transition-colors"
