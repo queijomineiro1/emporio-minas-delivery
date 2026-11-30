@@ -562,7 +562,6 @@ const DeliveryCheckoutPage = () => {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {cartCount} {cartCount === 1 ? "item" : "itens"} no pedido.
-                    Taxa de entrega a confirmar antes de ir ao ar.
                   </p>
                   {errors.minimum && <p className="text-xs text-destructive">{errors.minimum}</p>}
                 </div>

@@ -4,7 +4,7 @@ import { Plus, Minus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
-import { deliveryFeeFor, deliveryFeeLabel } from "@/config/delivery";
+import { deliveryFeeFor, deliveryFeeLabel, DELIVERY_CONFIG, formatBRL } from "@/config/delivery";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -24,6 +24,10 @@ const CartPage = () => {
   // confirmado fica em src/config/delivery.ts.
   const deliveryFee = deliveryFeeFor(subtotal, mode);
   const deliveryTotal = Math.max(subtotal + deliveryFee - discount, 0);
+  // Pedido mínimo do delivery: já verificado no checkout; aqui ele
+  // aparece antes, para o cliente não avançar sem saber.
+  const belowMinimumOrder =
+    DELIVERY_CONFIG.minimumOrder > 0 && deliveryTotal < DELIVERY_CONFIG.minimumOrder;
 
   const handleApplyCoupon = async () => {
     const message = await applyCoupon(couponInput);
@@ -259,9 +263,16 @@ const CartPage = () => {
                   </p>
                 )}
 
+                {belowMinimumOrder && (
+                  <p className="text-xs text-destructive mt-3 font-sans-body">
+                    Pedido mínimo de {formatBRL(DELIVERY_CONFIG.minimumOrder)}.
+                  </p>
+                )}
+
                 <button
-                  className="w-full mt-6 bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors"
+                  className="w-full mt-6 bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors disabled:opacity-50"
                   onClick={() => navigate("/delivery/checkout")}
+                  disabled={belowMinimumOrder}
                 >
                   Finalizar Pedido
                 </button>
@@ -286,8 +297,9 @@ const CartPage = () => {
           <span className="text-price text-xl">{formatPrice(deliveryTotal)}</span>
         </div>
         <button
-          className="w-full bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors"
+          className="w-full bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors disabled:opacity-50"
           onClick={() => navigate("/delivery/checkout")}
+          disabled={belowMinimumOrder}
         >
           Finalizar Pedido
         </button>

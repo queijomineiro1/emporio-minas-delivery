@@ -1,5 +1,17 @@
 import type { Product, Category, PaginatedResult, ServiceResponse } from "@/types";
 import { supabase } from "@/integrations/supabase/client";
+// Catálogo de TESTE do delivery. Só é usado como fallback quando a
+// consulta ao Supabase retorna erro ou retorna vazia. Se o Supabase
+// tiver produtos, este catálogo é ignorado. Nada é escrito no banco.
+import {
+  filterDeliveryTestProducts,
+  getDeliveryTestActiveCategories,
+  getDeliveryTestCategories,
+  getDeliveryTestFeaturedProducts,
+  getDeliveryTestProductBySlug,
+  getDeliveryTestProductsByCategory,
+  searchDeliveryTestProducts,
+} from "@/data/deliveryTestProducts";
 
 const toProduct = (row: any): Product => ({
   id: row.id,
@@ -35,8 +47,11 @@ export async function getCategories(): Promise<ServiceResponse<Category[]>> {
     .from("categories")
     .select("*")
     .order("sort_order");
-  if (error) return { data: null, error: error.message };
-  return { data: (data || []).map(toCategory), error: null };
+  // Fallback de TESTE: erro ou lista vazia no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: getDeliveryTestCategories(), error: null };
+  }
+  return { data: data.map(toCategory), error: null };
 }
 
 export async function getActiveCategories(): Promise<ServiceResponse<Category[]>> {
@@ -45,10 +60,21 @@ export async function getActiveCategories(): Promise<ServiceResponse<Category[]>
     supabase.from("products").select("category_id"),
   ]);
 
-  if (catRes.error) return { data: null, error: catRes.error.message };
+  // Fallback de TESTE: erro nas categorias ou nenhum produto no Supabase.
+  if (catRes.error || !catRes.data || catRes.data.length === 0) {
+    return { data: getDeliveryTestActiveCategories(), error: null };
+  }
+  if (prodRes.error || !prodRes.data || prodRes.data.length === 0) {
+    return { data: getDeliveryTestActiveCategories(), error: null };
+  }
 
   const activeSlugs = new Set((prodRes.data || []).map((p: any) => p.category_id).filter(Boolean));
   const activeCats = (catRes.data || []).filter((c: any) => activeSlugs.has(c.slug));
+
+  // Fallback de TESTE: categorias existem, mas nenhum produto ativo.
+  if (activeCats.length === 0) {
+    return { data: getDeliveryTestActiveCategories(), error: null };
+  }
 
   return { data: activeCats.map(toCategory), error: null };
 }
@@ -74,7 +100,10 @@ export async function getProducts(filters?: {
     .range(from, to)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
-  if (error) return { data: null, error: error.message };
+  // Fallback de TESTE: erro ou nenhum produto no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: filterDeliveryTestProducts(filters), error: null };
+  }
 
   const total = count ?? 0;
   return {
@@ -96,8 +125,11 @@ export async function getFeaturedProducts(): Promise<ServiceResponse<Product[]>>
     .eq("is_featured", true)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
-  if (error) return { data: null, error: error.message };
-  return { data: (data || []).map(toProduct), error: null };
+  // Fallback de TESTE: erro ou nenhum destaque no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: getDeliveryTestFeaturedProducts(), error: null };
+  }
+  return { data: data.map(toProduct), error: null };
 }
 
 export async function getProductBySlug(slug: string): Promise<ServiceResponse<Product>> {
@@ -106,6 +138,11 @@ export async function getProductBySlug(slug: string): Promise<ServiceResponse<Pr
     .select("*")
     .eq("slug", slug)
     .single();
+  // Fallback de TESTE: erro ou produto ausente no Supabase.
+  if (error || !data) {
+    const testProduct = getDeliveryTestProductBySlug(slug);
+    if (testProduct) return { data: testProduct, error: null };
+  }
   if (error) return { data: null, error: error.message };
   return { data: toProduct(data), error: null };
 }
@@ -116,8 +153,11 @@ export async function getProductsByCategory(categorySlug: string): Promise<Servi
     .select("*")
     .eq("category_id", categorySlug)
     .order("sort_order", { ascending: true });
-  if (error) return { data: null, error: error.message };
-  return { data: (data || []).map(toProduct), error: null };
+  // Fallback de TESTE: erro ou categoria vazia no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: getDeliveryTestProductsByCategory(categorySlug), error: null };
+  }
+  return { data: data.map(toProduct), error: null };
 }
 
 export async function searchProducts(query: string): Promise<ServiceResponse<Product[]>> {
@@ -125,8 +165,11 @@ export async function searchProducts(query: string): Promise<ServiceResponse<Pro
     .from("products")
     .select("*")
     .or(`name.ilike.%${query}%,description.ilike.%${query}%,category_id.ilike.%${query}%`);
-  if (error) return { data: null, error: error.message };
-  return { data: (data || []).map(toProduct), error: null };
+  // Fallback de TESTE: erro ou nenhum resultado no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: searchDeliveryTestProducts(query), error: null };
+  }
+  return { data: data.map(toProduct), error: null };
 }
 
 export async function searchProductsByName(query: string): Promise<ServiceResponse<Product[]>> {
@@ -136,6 +179,9 @@ export async function searchProductsByName(query: string): Promise<ServiceRespon
     .ilike("name", `%${query}%`)
     .order("name")
     .limit(3);
-  if (error) return { data: null, error: error.message };
-  return { data: (data || []).map(toProduct), error: null };
+  // Fallback de TESTE: erro ou nenhum resultado no Supabase.
+  if (error || !data || data.length === 0) {
+    return { data: searchDeliveryTestProducts(query).slice(0, 3), error: null };
+  }
+  return { data: data.map(toProduct), error: null };
 }

@@ -33,12 +33,86 @@ e não foi alterado por esta versão.
   antigo do e-commerce (`/checkout`, com login, CPF, frete por CEP e
   Mercado Pago) não foi reescrito e continua disponível.
 
+## Produtos de teste (SOMENTE TESTE)
+
+13 produtos vistos no site https://emporiominas300.com.br/ em
+30/11/2026, somente leitura, sem compra, com os preços e pesos
+exibidos no site naquela data. Eles ficam em
+`src/data/deliveryTestProducts.ts`, marcados como TESTE, e só
+aparecem quando a consulta de produtos ao Supabase retorna erro ou
+retorna vazia (fallback em `src/services/productsService.ts`). Se o
+Supabase tiver produtos, os produtos do Supabase são usados. Nada
+foi inserido no banco de dados, que continua sendo o banco
+compartilhado com o e-commerce original. As fotos são
+`/placeholder.svg` até as fotos reais serem ligadas, e o estoque é
+um valor de teste.
+
+- Queijos: Queijo Capelavelha Artesanal da Serra (peso "600", sem
+  unidade visível no site, R$ 200,00 por R$ 179,90), Queijo Minas
+  Artesanal Canastra (620g, R$ 93,00 por R$ 58,00), Trança
+  Tradicional de Queijo (400g, R$ 59,00 por R$ 38,00) e Queijo
+  Artesanal de Alagoa Tradicional – Sítio Pinheirinho (550g,
+  R$ 130,00 por R$ 87,00).
+- Doces: Fondant de Leite em Tabletes Tenére (500g, R$ 38,00 por
+  R$ 25,99), Doce de Leite Viçosa Tradicional (400g, R$ 58,00 por
+  R$ 39,90) e Cocada em Tabletes Tenére (500g, R$ 38,00 por
+  R$ 25,99).
+- Charcutaria: Picanha Temperada Cozida e Defumada Sullatto (520g,
+  R$ 89,90 por R$ 55,00), Salame Tipo Italiano Fatiado – Vila
+  Caipira (100g, R$ 32,00 por R$ 19,90) e Copa Fatiada Juliatto
+  (100g, R$ 35,00 por R$ 21,90).
+- Cachaças: Cachaça Vale da Canastra 720ml – Embalagem de Palha
+  (720ml, R$ 210,00 por R$ 129,90), Cachaça Vale da Canastra 720ml
+  – Filtrada no Carvão Vegetal (720ml, R$ 120,00 por R$ 89,90) e
+  Cachaça Vale da Canastra Original 750ml (750ml, R$ 190,00 por
+  R$ 119,90).
+
+`supabase/seed-delivery-test-products.sql` tem os mesmos 13 produtos
+em INSERTs, só para um futuro projeto Supabase separado do delivery.
+NÃO EXECUTAR contra o banco da loja original. O arquivo não foi
+executado em nenhum banco de dados.
+
+## Configurações de teste aplicadas (30/11/2026)
+
+Valores pedidos pelo Cristiano só para os testes, em
+`src/config/delivery.ts`:
+
+- Horário: "Aberto 24 horas". Nenhum horário foi encontrado no site.
+- Taxa de entrega: R$ 5,00. A partir de R$ 150,00 de subtotal a
+  entrega fica grátis, regra já usada no carrinho do e-commerce e
+  mantida aqui. Na retirada não há taxa.
+- Pedido mínimo: R$ 20,00. Verificado no checkout do delivery e
+  avisado no carrinho, que desabilita o botão Finalizar Pedido
+  abaixo do mínimo.
+- Área de entrega: "Brasília inteiro".
+- Endereço de retirada: só "Setor Sudoeste, Brasília, DF". O
+  endereço completo (rua, número e CEP) NÃO foi encontrado no site:
+  o site só diz "Minas Gerais, Brasil" na página Contato e
+  "Sediados no Setor Sudoeste em Brasília" na página Nossa História.
+  O Cristiano precisa informar rua, número e CEP antes de ir ao ar.
+  Nenhum endereço foi inventado.
+- WhatsApp de pedidos: número pessoal do Cristiano, só para os
+  testes. Ele não é o número da loja e precisa ser substituído
+  pelo número da loja antes de ir ao ar. O número completo está
+  só em `src/config/delivery.ts`, com comentário de teste, e não é
+  divulgado como número da loja neste README.
+- Impressora: segue sem integração. Só o TODO em
+  `src/config/delivery.ts`.
+
 ## Arquivos criados ou alterados
 
-Criados:
+Criados (v1 + testes):
 
 - `src/config/delivery.ts`: todas as configurações do delivery em um
-  só lugar, com os placeholders a confirmar.
+  só lugar. Horário, taxa, pedido mínimo, área e WhatsApp agora com
+  os valores de teste pedidos pelo Cristiano; endereço de retirada
+  e impressora seguem pendentes, como descrito acima.
+- `src/data/deliveryTestProducts.ts`: catálogo de teste com os 13
+  produtos do site, usado só como fallback quando o Supabase
+  retorna erro ou vazio.
+- `supabase/seed-delivery-test-products.sql`: INSERTs dos mesmos
+  13 produtos, só para um futuro Supabase separado do delivery.
+  Não executar contra o banco da loja original.
 - `src/contexts/DeliveryContext.tsx`: modo Entrega ou Retirada.
 - `src/lib/deliveryOrder.ts`: validação de telefone e de agendamento,
   texto do pedido para o WhatsApp, link do WhatsApp e salvamento local
@@ -59,8 +133,14 @@ Alterados, com edições mínimas:
 - `src/components/AddToCartModal.tsx`: mostra a observação, quando há.
 - `src/components/Header.tsx`: barra do delivery com o seletor de modo.
 - `src/pages/CartPage.tsx`: seletor de modo, taxa de entrega, cupom,
-  observação por item e botão Finalizar Pedido para o checkout do
-  delivery.
+  observação por item, aviso de pedido mínimo com o botão
+  desabilitado abaixo do mínimo e botão Finalizar Pedido para o
+  checkout do delivery.
+- `src/pages/DeliveryCheckoutPage.tsx`: frase desatualizada sobre a
+  taxa removida. O restante do checkout não mudou.
+- `src/services/productsService.ts`: fallback de teste para o
+  catálogo local quando o Supabase retorna erro ou vazio. Com
+  produtos no Supabase, nada muda.
 - `src/App.tsx`: `DeliveryProvider` e as rotas `/delivery/checkout` e
   `/delivery/sucesso`.
 - `index.html`: título da aba passa a ser Empório Minas Delivery.
@@ -69,29 +149,22 @@ Não alterados: `src/components/HeroSection.tsx`, o vídeo
 `public/videos/video-hero2.mp4`, a logo, as funções do Mercado Pago
 em `supabase/functions/` e o checkout antigo do e-commerce.
 
-## Placeholders a confirmar com o Cristiano
+## Pendências a confirmar com o Cristiano
 
-Todos estão em `src/config/delivery.ts`. Nada abaixo é dado real
-confirmado:
-
-1. Horário de funcionamento do delivery. A interface mostra
-   "Horário a confirmar" e não afirma que a loja está aberta ou fechada.
-2. Taxa de entrega. O valor padrão é zero e a interface mostra
-   "A confirmar" na entrega. O limite de frete grátis (R$ 150,00) foi
-   mantido do carrinho do e-commerce e também precisa de confirmação.
-3. Pedido mínimo. O padrão é zero.
-4. Área de entrega e endereço de retirada. Os rótulos mostram
-   "a confirmar".
-5. Número do WhatsApp de pedidos. O número usado é o que já estava no
-   código da página de sucesso do e-commerce. Confirmar se é o número
-   que recebe os pedidos do delivery.
-6. Impressora. Modelo e conexão ainda não informados. Nenhuma
+1. Endereço completo de retirada: rua, número e CEP. O site só
+   traz o bairro e a cidade, como descrito acima.
+2. Número do WhatsApp da loja, para substituir o número de teste
+   em `src/config/delivery.ts` antes de ir ao ar.
+3. Impressora. Modelo e conexão ainda não informados. Nenhuma
    integração foi implementada. Há um TODO em
    `src/config/delivery.ts`.
-7. Cashback e UaiCoin. O resgate de UaiCoin do checkout antigo depende
+4. Cashback e UaiCoin. O resgate de UaiCoin do checkout antigo depende
    de login e não foi levado para o checkout do delivery. Decidir se
    o delivery usa UaiCoin, cashback ou nenhum dos dois, e com quais
    regras.
+5. Confirmar se os valores de teste (24 horas, taxa de R$ 5,00,
+   pedido mínimo de R$ 20,00 e área "Brasília inteiro") valem
+   também para ir ao ar, ou se mudam.
 
 ## Mercado Pago
 
@@ -108,6 +181,8 @@ foram alteradas e nenhum segredo foi colocado no código.
   admin, para a impressora ou para o WhatsApp de forma automática.
 - Não calcula frete por CEP e não usa o Melhor Envio. O endereço da
   entrega é só texto no pedido, para a loja conferir.
+- Pedidos continuam só no navegador (localStorage), com status Novo,
+  e o pagamento Online continua bloqueado, com aviso na tela.
 - Não tem área de planos, área de API, nem código multi-loja. É só
   Empório Minas, um único delivery.
 - Não faz deploy nem publica nada. Nada vai ao ar sem o OK do Cristiano.

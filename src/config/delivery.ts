@@ -1,8 +1,9 @@
 // Configuração do delivery (v1).
-// Todos os valores marcados como PLACEHOLDER precisam ser confirmados
-// com o Cristiano antes de o delivery ir ao ar. Nenhum deles foi
-// inventado como dado real da Empório Minas: os padrões abaixo só
-// existem para a primeira versão abrir sem travar.
+// Valores de TESTE pedidos pelo Cristiano em 30/11/2026 para testar
+// o delivery. Eles não são dados confirmados da Empório Minas para
+// ir ao ar: horário, taxa, pedido mínimo e área foram definidos por
+// ele só para os testes, e o endereço completo de retirada e o número
+// da loja ainda precisam ser confirmados. Veja os comentários abaixo.
 
 export type DeliveryMode = "entrega" | "retirada";
 
@@ -10,37 +11,43 @@ export const DELIVERY_CONFIG = {
   // Nome apresentado nas telas do delivery.
   storeName: "Empório Minas Delivery",
 
-  // PLACEHOLDER: endereço de retirada a confirmar com o Cristiano.
-  pickupAddressLabel: "Endereço de retirada a confirmar",
+  // Endereço de retirada: o endereço completo (rua, número e CEP)
+  // NÃO foi encontrado no site. O site só diz "Minas Gerais, Brasil"
+  // na página Contato e "Sediados no Setor Sudoeste em Brasília" na
+  // página Nossa História. Por isso o rótulo usa só o bairro e a
+  // cidade, e pickupAddress fica vazio. O Cristiano precisa informar
+  // rua, número e CEP antes de o delivery ir ao ar. Não inventar.
+  pickupAddressLabel: "Setor Sudoeste, Brasília, DF",
   pickupAddress: "",
 
-  // PLACEHOLDER: horário de funcionamento do delivery a confirmar.
-  // Enquanto hoursConfirmed for false, a interface mostra
-  // "Horário a confirmar" e nunca afirma que a loja está aberta
-  // ou fechada.
-  hoursConfirmed: false,
-  openingHoursLabel: "Horário a confirmar",
+  // TESTE: horário de 24 horas, pedido pelo Cristiano para os testes.
+  // Nenhum horário de funcionamento foi encontrado no site.
+  hoursConfirmed: true,
+  openingHoursLabel: "Aberto 24 horas",
 
-  // PLACEHOLDER: taxa de entrega a confirmar. Valor zero aqui significa
-  // "a calcular", e não entrega grátis.
-  deliveryFeeConfirmed: false,
-  deliveryFee: 0,
-  // Limite já usado na página do carrinho do e-commerce: acima dele
-  // o frete aparece como grátis. Mantido na v1 e a confirmar.
+  // TESTE: taxa de entrega de R$ 5,00, pedida pelo Cristiano para
+  // os testes. Vale para pedidos abaixo do limite de frete grátis:
+  // a partir de R$ 150,00 de subtotal a entrega fica grátis, regra
+  // já usada na página do carrinho do e-commerce e mantida na v1.
+  deliveryFeeConfirmed: true,
+  deliveryFee: 5,
   freeDeliveryThreshold: 150,
 
-  // PLACEHOLDER: pedido mínimo a confirmar.
-  minimumOrderConfirmed: false,
-  minimumOrder: 0,
+  // TESTE: pedido mínimo de R$ 20,00, pedido pelo Cristiano para
+  // os testes. Já é verificado no checkout do delivery.
+  minimumOrderConfirmed: true,
+  minimumOrder: 20,
 
-  // PLACEHOLDER: área de entrega a confirmar.
-  deliveryAreaLabel: "Área de entrega a confirmar",
+  // TESTE: área de entrega "Brasília inteiro", pedida pelo Cristiano
+  // para os testes.
+  deliveryAreaLabel: "Brasília inteiro",
 
-  // Número já usado na página de sucesso do e-commerce
-  // (CheckoutSuccessPage.tsx) para o link de WhatsApp de suporte.
-  // PLACEHOLDER: confirmar se é o número que recebe os pedidos
-  // do delivery antes de divulgar o botão de WhatsApp.
-  whatsappNumber: "5561991227441",
+  // TESTE: número do WhatsApp de pedidos é o número pessoal do
+  // Cristiano, informado por ele só para os testes. Ele NÃO é o
+  // número da loja e precisa ser substituído pelo número da loja
+  // antes de o delivery ir ao ar. Por isso whatsappNumberConfirmed
+  // fica false. Não divulgar este número como número da loja.
+  whatsappNumber: "5561981605565",
   whatsappNumberConfirmed: false,
 
   // TODO impressora: modelo e conexão (USB, rede ou Bluetooth) ainda
@@ -61,7 +68,7 @@ export function deliveryFeeFor(subtotal: number, mode: DeliveryMode): number {
   return DELIVERY_CONFIG.deliveryFee;
 }
 
-/** Rótulo da taxa na interface, sem afirmar um valor não confirmado. */
+/** Rótulo da taxa na interface. */
 export function deliveryFeeLabel(subtotal: number, mode: DeliveryMode): string {
   if (mode === "retirada") return "Retirada no local";
   if (subtotal >= DELIVERY_CONFIG.freeDeliveryThreshold) return "Grátis";
