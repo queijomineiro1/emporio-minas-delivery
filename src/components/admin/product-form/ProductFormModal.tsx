@@ -372,7 +372,7 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
                           {form.manage_stock && form.stock && ` (${form.stock} un.)`}
                         </span>
                       </div>
-                      {form.weight && <p className="text-[11px] text-muted-foreground">Peso: {form.weight}g</p>}
+                      {form.weight && <p className="text-[11px] text-muted-foreground">Peso/volume: {form.weight}</p>}
                       {!form.is_active && <Badge variant="destructive" className="text-[10px]">Produto inativo</Badge>}
                     </div>
                   </div>
@@ -428,3 +428,4 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
     </Dialog>
   );
 }
+

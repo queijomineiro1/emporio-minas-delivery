@@ -158,6 +158,16 @@ export function GeneralTab({ form, onChange, errors }: Props) {
           <Input type="number" step="0.01" value={form.sale_price} onChange={(e) => onChange({ sale_price: e.target.value })} placeholder="Deixe vazio se não houver promoção" />
         </div>
       </div>
+      <div className="space-y-2">
+        <Label>Peso/volume (como está no cadastro)</Label>
+        <Input value={form.weight} onChange={(e) => onChange({ weight: e.target.value })} placeholder="Ex.: 620g, 720ml, 600" />
+        <p className="text-xs text-muted-foreground">
+          Digite exatamente como aparece no cadastro, com a unidade quando
+          houver (g, ml) ou sem unidade quando o cadastro não tiver — ex.:
+          600, 620g, 400g, 550g, 520g, 100g, 720ml, 750ml.
+        </p>
+      </div>
+
       {form.sale_price && (
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -250,3 +260,4 @@ export function GeneralTab({ form, onChange, errors }: Props) {
     </div>
   );
 }
+

@@ -277,6 +277,42 @@ export default function AdminDeliverySettingsPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Impressora</CardTitle>
+          <CardDescription>
+            Impressão dos pedidos do delivery. Modelo e conexão ainda não
+            foram definidos, por isso os campos abaixo estão desativados
+            e nenhuma impressão é feita ou simulada.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="delivery-printer-model">Modelo da impressora</Label>
+            <Input
+              id="delivery-printer-model"
+              value=""
+              disabled
+              placeholder="A definir"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="delivery-printer-connection">Conexão</Label>
+            <Input
+              id="delivery-printer-connection"
+              value=""
+              disabled
+              placeholder="A definir — USB, rede ou Bluetooth"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Status: não configurada. Quando o modelo e a conexão forem
+            confirmados, a impressão será ligada aqui, sem mudar as outras
+            configurações desta página.
+          </p>
+        </CardContent>
+      </Card>
+
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSave}>Salvar configurações do delivery</Button>
         <Button type="button" variant="outline" onClick={handleRestoreDefaults}>
@@ -293,3 +329,4 @@ export default function AdminDeliverySettingsPage() {
     </div>
   );
 }
+

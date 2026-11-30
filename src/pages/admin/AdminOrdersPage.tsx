@@ -12,6 +12,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { getOrders, updateOrderStatus, deleteOrder } from "@/services/adminService";
 import { useToast } from "@/hooks/use-toast";
 import {
+  DELIVERY_ORDER_STATUSES,
+  DELIVERY_PAYMENT_LABELS,
+  loadDeliveryOrders,
+  updateDeliveryOrderStatus,
+  type DeliveryOrder,
+  type DeliveryOrderStatus,
+} from "@/lib/deliveryOrder";
+import { formatBRL } from "@/config/delivery";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -45,6 +54,17 @@ const methodLabels: Record<string, string> = {
 
 const formatPrice = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
+// Status do delivery, no modelo do delivery digital. Os pedidos do
+// delivery ficam salvos neste navegador (localStorage); a mudança de
+// status aqui não vai ao Supabase nem à impressora.
+const deliveryStatusMap: Record<DeliveryOrderStatus, { label: string; cls: string }> = {
+  "Novo": { label: "Novo", cls: "bg-secondary/20 text-secondary" },
+  "Em preparo": { label: "Em preparo", cls: "bg-secondary/20 text-secondary" },
+  "Saiu para entrega": { label: "Saiu para entrega", cls: "bg-accent/20 text-accent" },
+  "Entregue": { label: "Entregue", cls: "bg-accent/20 text-accent" },
+  "Cancelado": { label: "Cancelado", cls: "bg-destructive/20 text-destructive" },
+};
+
 type OrderItem = {
   id: number;
   product_name: string;
@@ -72,10 +92,39 @@ export default function AdminOrdersPage() {
   const [paymentTx, setPaymentTx] = useState<PaymentTx | null>(null);
   const [profileName, setProfileName] = useState("");
   const [loadingDetail, setLoadingDetail] = useState(false);
+  // Pedidos do delivery: origem local (localStorage deste navegador),
+  // separados dos pedidos da loja (Supabase) abaixo.
+  const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
+  const [deliverySearch, setDeliverySearch] = useState("");
+  const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
+  const [deliveryModeFilter, setDeliveryModeFilter] = useState("all");
+  const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
 
   useEffect(() => {
     getOrders().then((r) => setOrders(r.data || []));
+    setDeliveryOrders(loadDeliveryOrders());
   }, []);
+
+  const handleDeliveryStatusChange = (code: string, newStatus: DeliveryOrderStatus) => {
+    updateDeliveryOrderStatus(code, newStatus);
+    setDeliveryOrders((prev) =>
+      prev.map((o) => (o.code === code ? { ...o, status: newStatus } : o))
+    );
+    setDeliveryDetail((prev) => (prev?.code === code ? { ...prev, status: newStatus } : prev));
+    toast({ title: "Status do pedido do delivery atualizado!" });
+  };
+
+  const filteredDelivery = deliveryOrders.filter((o) => {
+    const q = deliverySearch.toLowerCase();
+    const matchSearch =
+      !q ||
+      o.code.toLowerCase().includes(q) ||
+      o.customerName.toLowerCase().includes(q) ||
+      o.customerPhone.replace(/\D/g, "").includes(q.replace(/\D/g, ""));
+    const matchStatus = deliveryStatusFilter === "all" || o.status === deliveryStatusFilter;
+    const matchMode = deliveryModeFilter === "all" || o.mode === deliveryModeFilter;
+    return matchSearch && matchStatus && matchMode;
+  });
 
   const openDetail = async (order: any) => {
     setDetailOrder(order);
@@ -121,6 +170,83 @@ export default function AdminOrdersPage() {
   return (
     <div className="space-y-4">
       <h2 className="text-2xl font-serif font-bold">Pedidos</h2>
+
+      {/* Pedidos do delivery: salvos neste navegador pelo checkout do delivery. */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold">Pedidos do delivery</h3>
+            <Badge variant="outline">Origem: este navegador</Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Pedidos feitos pelo checkout do delivery, com status Novo no
+            início. Ficam salvos neste navegador e não vão ao Supabase.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+            <div className="flex items-center gap-2 flex-1">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Buscar por código, cliente ou telefone..." value={deliverySearch} onChange={(e) => setDeliverySearch(e.target.value)} className="max-w-xs" />
+            </div>
+            <Select value={deliveryStatusFilter} onValueChange={setDeliveryStatusFilter}>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os status</SelectItem>
+                {DELIVERY_ORDER_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>{deliveryStatusMap[s].label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={deliveryModeFilter} onValueChange={setDeliveryModeFilter}>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Entrega e retirada</SelectItem>
+                <SelectItem value="entrega">Entrega</SelectItem>
+                <SelectItem value="retirada">Retirada</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Código</TableHead>
+                <TableHead className="hidden md:table-cell">Data</TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead className="hidden lg:table-cell">Modo</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredDelivery.length === 0 && (
+                <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Nenhum pedido do delivery neste navegador.</TableCell></TableRow>
+              )}
+              {filteredDelivery.map((o) => {
+                const s = deliveryStatusMap[o.status];
+                return (
+                  <TableRow key={o.code}>
+                    <TableCell className="font-medium">{o.code}</TableCell>
+                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleString("pt-BR")}</TableCell>
+                    <TableCell className="text-sm">{o.customerName}<span className="block text-xs text-muted-foreground">{o.customerPhone}</span></TableCell>
+                    <TableCell className="hidden lg:table-cell text-sm">{o.mode === "entrega" ? "Entrega" : "Retirada"}</TableCell>
+                    <TableCell><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.cls}`}>{s.label}</span></TableCell>
+                    <TableCell className="font-medium">{formatBRL(o.total)}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDeliveryDetail(o)}>
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <p className="text-sm font-medium text-muted-foreground pt-2">Pedidos da loja (Supabase)</p>
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row gap-2">
@@ -387,6 +513,101 @@ export default function AdminOrdersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Detalhe do pedido do delivery (origem: este navegador) */}
+      <Dialog open={!!deliveryDetail} onOpenChange={(open) => !open && setDeliveryDetail(null)}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Pedido do delivery {deliveryDetail?.code}</DialogTitle>
+          </DialogHeader>
+          {deliveryDetail && (
+            <div className="space-y-5 text-sm">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <Detail label="Cliente" value={deliveryDetail.customerName} />
+                <Detail label="Telefone" value={deliveryDetail.customerPhone} mono />
+                <Detail label="Data" value={new Date(deliveryDetail.createdAt).toLocaleString("pt-BR")} />
+                <Detail label="Modo" value={deliveryDetail.mode === "entrega" ? "Entrega" : "Retirada no local"} />
+                <Detail label="Pagamento" value={DELIVERY_PAYMENT_LABELS[deliveryDetail.paymentMethod]} />
+                <Detail label="Status">
+                  <Select value={deliveryDetail.status} onValueChange={(v) => handleDeliveryStatusChange(deliveryDetail.code, v as DeliveryOrderStatus)}>
+                    <SelectTrigger className="h-8 text-xs w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DELIVERY_ORDER_STATUSES.map((s) => (
+                        <SelectItem key={s} value={s}>{deliveryStatusMap[s].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Detail>
+              </div>
+              {deliveryDetail.mode === "entrega" && deliveryDetail.address && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Endereço de entrega</p>
+                  <p className="text-sm">
+                    {deliveryDetail.address.street}, {deliveryDetail.address.number}
+                    {deliveryDetail.address.complement ? ` - ${deliveryDetail.address.complement}` : ""}, {deliveryDetail.address.neighborhood}, {deliveryDetail.address.city}/{deliveryDetail.address.state} - CEP {deliveryDetail.address.cep}
+                  </p>
+                </div>
+              )}
+              {deliveryDetail.scheduledAt && (
+                <p className="text-sm text-muted-foreground">Agendado para: {new Date(deliveryDetail.scheduledAt).toLocaleString("pt-BR")}</p>
+              )}
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Itens do pedido</p>
+                <div className="space-y-2">
+                  {deliveryDetail.items.map((item, idx) => (
+                    <div key={`${item.productId}-${idx}`} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
+                      <div>
+                        <p className="font-medium text-sm">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.quantity}x {item.weight} × {formatBRL(item.unitPrice)}
+                        </p>
+                        {item.observation && (
+                          <p className="text-xs text-muted-foreground">Observação: {item.observation}</p>
+                        )}
+                      </div>
+                      <span className="font-medium">{formatBRL(item.totalPrice)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <Separator />
+              <div className="space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatBRL(deliveryDetail.subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Taxa de entrega</span>
+                  <span>{deliveryDetail.deliveryFee > 0 ? formatBRL(deliveryDetail.deliveryFee) : "Grátis"}</span>
+                </div>
+                {deliveryDetail.discount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Desconto</span>
+                    <span className="text-accent">-{formatBRL(deliveryDetail.discount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-semibold text-base pt-1 border-t">
+                  <span>Total</span>
+                  <span>{formatBRL(deliveryDetail.total)}</span>
+                </div>
+                {deliveryDetail.paymentMethod === "dinheiro" && deliveryDetail.changeFor && (
+                  <p className="text-sm text-muted-foreground">Troco para: {deliveryDetail.changeFor}</p>
+                )}
+                {deliveryDetail.notes && (
+                  <p className="text-sm text-muted-foreground">Observação do pedido: {deliveryDetail.notes}</p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Origem: este navegador. A mudança de status fica salva aqui e
+                não vai ao Supabase nem à impressora.
+              </p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -399,3 +620,4 @@ function Detail({ label, value, mono, children }: { label: string; value?: strin
     </div>
   );
 }
+

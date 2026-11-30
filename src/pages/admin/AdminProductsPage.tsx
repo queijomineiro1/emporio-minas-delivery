@@ -188,6 +188,9 @@ function SortableProductRow({
                 </span>
               )}
               <span className="text-[10px] text-muted-foreground">{p.slug}</span>
+              {p.weight && (
+                <span className="text-[10px] text-muted-foreground">Peso/volume: {p.weight}</span>
+              )}
             </div>
           </div>
         </div>
@@ -751,3 +754,4 @@ export default function AdminProductsPage() {
     </div>
   );
 }
+

@@ -28,11 +28,28 @@ export interface DeliveryAddress {
   state: string;
 }
 
+/** Status do pedido no dia a dia do delivery, no modelo do delivery digital. */
+export type DeliveryOrderStatus =
+  | "Novo"
+  | "Em preparo"
+  | "Saiu para entrega"
+  | "Entregue"
+  | "Cancelado";
+
+export const DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
+  "Novo",
+  "Em preparo",
+  "Saiu para entrega",
+  "Entregue",
+  "Cancelado",
+];
+
 export interface DeliveryOrder {
   code: string;
   // Status inicial do pedido no delivery, igual ao status "Novo"
-  // do fluxo testado na Pizzaria Master.
-  status: "Novo";
+  // do fluxo testado na Pizzaria Master. O status pode avançar no
+  // painel do admin; a mudança fica salva neste navegador.
+  status: DeliveryOrderStatus;
   items: DeliveryOrderItem[];
   customerName: string;
   customerPhone: string;
@@ -150,6 +167,33 @@ export function saveDeliveryOrder(order: DeliveryOrder): void {
   }
 }
 
+/** Todos os pedidos do delivery salvos neste navegador (localStorage). */
+export function loadDeliveryOrders(): DeliveryOrder[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as DeliveryOrder[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Atualiza o status de um pedido do delivery neste navegador. */
+export function updateDeliveryOrderStatus(
+  code: string,
+  status: DeliveryOrderStatus
+): void {
+  try {
+    const list = loadDeliveryOrders().map((o) =>
+      o.code === code ? { ...o, status } : o
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch {
+    // Armazenamento indisponível: a mudança não fica salva.
+  }
+}
+
 export function loadDeliveryOrderByCode(code: string): DeliveryOrder | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -161,3 +205,4 @@ export function loadDeliveryOrderByCode(code: string): DeliveryOrder | null {
     return null;
   }
 }
+

@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, ShoppingCart, Users, Tag, Coins,
-  BarChart3, Settings, LogOut, Megaphone, ChevronDown, Layers, BarChart,
+  BarChart3, Settings, LogOut, Megaphone, ChevronDown,
   Store, CreditCard, Truck, Mail, Globe,
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -14,18 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
-const menuItems = [
-  { title: "Dashboard", url: "/painel/admin/dashboard", icon: LayoutDashboard },
-  { title: "Pedidos", url: "/painel/admin/pedidos", icon: ShoppingCart },
-  { title: "Clientes", url: "/painel/admin/clientes", icon: Users },
-  { title: "Cupons", url: "/painel/admin/cupons", icon: Tag },
-  { title: "Uai Coin", url: "/painel/admin/uai-coin", icon: Coins },
-  { title: "Marketing", url: "/painel/admin/marketing", icon: Megaphone },
-  { title: "Emails", url: "/painel/admin/emails", icon: Mail },
-  { title: "Relatórios", url: "/painel/admin/relatorios", icon: BarChart3 },
-  { title: "Configurações", url: "/painel/admin/configuracoes", icon: Settings },
-];
-
+// Menu do dia a dia do delivery primeiro (Pedidos, Produtos, Cupons,
+// Clientes, Entregas, Pagamentos, Relatórios); as seções do e-commerce
+// herdado ficam por último, sem nenhuma seção nova no menu.
 const productSubItems = [
   { title: "Todos os produtos", url: "/painel/admin/produtos" },
   { title: "Categorias", url: "/painel/admin/produtos/categorias" },
@@ -49,10 +40,26 @@ const paymentSubItems = [
 ];
 
 const shippingSubItems = [
+  { title: "Configurações do Delivery", url: "/painel/admin/entregas/delivery" },
   { title: "Métodos de Entrega", url: "/painel/admin/entregas/metodos" },
   { title: "Melhor Envio", url: "/painel/admin/entregas/melhor-envio" },
   { title: "Faixas e Regras", url: "/painel/admin/entregas/regras" },
-  { title: "Configurações do Delivery", url: "/painel/admin/entregas/delivery" },
+];
+
+type SimpleItem = { title: string; url: string; icon: React.ElementType };
+
+const primaryItems: SimpleItem[] = [
+  { title: "Pedidos", url: "/painel/admin/pedidos", icon: ShoppingCart },
+  { title: "Cupons", url: "/painel/admin/cupons", icon: Tag },
+  { title: "Clientes", url: "/painel/admin/clientes", icon: Users },
+  { title: "Relatórios", url: "/painel/admin/relatorios", icon: BarChart3 },
+  { title: "Configurações", url: "/painel/admin/configuracoes", icon: Settings },
+];
+
+const secondaryItems: SimpleItem[] = [
+  { title: "Uai Coin", url: "/painel/admin/uai-coin", icon: Coins },
+  { title: "Marketing", url: "/painel/admin/marketing", icon: Megaphone },
+  { title: "Emails", url: "/painel/admin/emails", icon: Mail },
 ];
 
 export function AdminSidebar() {
@@ -71,6 +78,63 @@ export function AdminSidebar() {
     navigate("/painel/admin");
   };
 
+  const renderSimpleItems = (items: SimpleItem[]) =>
+    items.map((item) => {
+      const Icon = item.icon;
+      return (
+        <SidebarMenuItem key={item.title}>
+          <SidebarMenuButton asChild>
+            <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="bg-accent/10 text-accent font-medium">
+              <Icon className="mr-2 h-4 w-4" />
+              {!collapsed && <span>{item.title}</span>}
+            </NavLink>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    });
+
+  const renderSubmenu = (
+    title: string,
+    icon: React.ElementType,
+    isActive: boolean,
+    subItems: { title: string; url: string }[],
+    groupClass: string,
+  ) => {
+    const Icon = icon;
+    return (
+      <Collapsible defaultOpen={isActive} className={`group/${groupClass}`}>
+        <SidebarMenuItem>
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isActive ? "bg-accent/10 text-accent font-medium" : ""}`}>
+              <Icon className="mr-2 h-4 w-4" />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 text-left">{title}</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform group-data-[state=open]/${groupClass}:rotate-180`} />
+                </>
+              )}
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+          {!collapsed && (
+            <CollapsibleContent>
+              <SidebarMenuSub>
+                {subItems.map((item) => (
+                  <SidebarMenuSubItem key={item.url}>
+                    <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
+                      <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
+                        {item.title}
+                      </NavLink>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                ))}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          )}
+        </SidebarMenuItem>
+      </Collapsible>
+    );
+  };
+
   return (
     <Sidebar collapsible="icon">
       <SidebarContent>
@@ -78,7 +142,6 @@ export function AdminSidebar() {
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Dashboard first */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <NavLink to="/painel/admin/dashboard" className="hover:bg-muted/50" activeClassName="bg-accent/10 text-accent font-medium">
@@ -88,177 +151,20 @@ export function AdminSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* Produtos with submenu */}
-              <Collapsible defaultOpen={isProductsSection} className="group/collapsible">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isProductsSection ? "bg-accent/10 text-accent font-medium" : ""}`}>
-                      <Package className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 text-left">Produtos</span>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {productSubItems.map((item) => (
-                          <SidebarMenuSubItem key={item.url}>
-                            <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
-                              <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
-                                {item.title}
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* Páginas do Site with submenu */}
-              <Collapsible defaultOpen={isPagesSection} className="group/collapsible-pages">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isPagesSection ? "bg-accent/10 text-accent font-medium" : ""}`}>
-                      <Globe className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 text-left">Páginas do Site</span>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible-pages:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {pagesSubItems.map((item) => (
-                          <SidebarMenuSubItem key={item.url}>
-                            <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
-                              <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
-                                {item.title}
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* Marketplaces with submenu */}
-              <Collapsible defaultOpen={isMarketplacesSection} className="group/collapsible-mp">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isMarketplacesSection ? "bg-accent/10 text-accent font-medium" : ""}`}>
-                      <Store className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 text-left">Marketplaces</span>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible-mp:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {marketplaceSubItems.map((item) => (
-                          <SidebarMenuSubItem key={item.url}>
-                            <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
-                              <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
-                                {item.title}
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* Pagamentos with submenu */}
-              <Collapsible defaultOpen={isPaymentsSection} className="group/collapsible-pay">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isPaymentsSection ? "bg-accent/10 text-accent font-medium" : ""}`}>
-                      <CreditCard className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 text-left">Pagamentos</span>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible-pay:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {paymentSubItems.map((item) => (
-                          <SidebarMenuSubItem key={item.url}>
-                            <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
-                              <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
-                                {item.title}
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* Entregas with submenu */}
-              <Collapsible defaultOpen={isShippingSection} className="group/collapsible-ship">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className={`hover:bg-muted/50 cursor-pointer ${isShippingSection ? "bg-accent/10 text-accent font-medium" : ""}`}>
-                      <Truck className="mr-2 h-4 w-4" />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 text-left">Entregas</span>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]/collapsible-ship:rotate-180" />
-                        </>
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  {!collapsed && (
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {shippingSubItems.map((item) => (
-                          <SidebarMenuSubItem key={item.url}>
-                            <SidebarMenuSubButton asChild isActive={location.pathname === item.url}>
-                              <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="text-accent font-medium">
-                                {item.title}
-                              </NavLink>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  )}
-                </SidebarMenuItem>
-              </Collapsible>
-
-              {/* Rest of menu items (skip Dashboard and Produtos) */}
-              {menuItems.slice(1).map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="bg-accent/10 text-accent font-medium">
-                      <item.icon className="mr-2 h-4 w-4" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {renderSimpleItems([primaryItems[0]])}
+              {renderSubmenu("Produtos", Package, isProductsSection, productSubItems, "collapsible")}
+              {renderSimpleItems(primaryItems.slice(1, 3))}
+              {renderSubmenu("Entregas", Truck, isShippingSection, shippingSubItems, "collapsible-ship")}
+              {renderSubmenu("Pagamentos", CreditCard, isPaymentsSection, paymentSubItems, "collapsible-pay")}
+              {renderSimpleItems(primaryItems.slice(3))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+          <SidebarGroupLabel>Loja (e-commerce)</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {renderSubmenu("Páginas do Site", Globe, isPagesSection, pagesSubItems, "collapsible-pages")}
+              {renderSubmenu("Marketplaces", Store, isMarketplacesSection, marketplaceSubItems, "collapsible-mp")}
+              {renderSimpleItems(secondaryItems)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
