@@ -229,6 +229,28 @@ npm run build
 Rotas novas: `/delivery/checkout` e `/delivery/sucesso`.
 Branch da v1: `delivery-v1`, em pull request para `main`, sem merge.
 
+## Prévia no GitHub Pages (subcaminho)
+
+A prévia é servida em `https://queijomineiro1.github.io/emporio-minas-delivery/`,
+ou seja, num subcaminho, e não na raiz do domínio. Por isso o build da
+prévia PRECISA usar a flag de base:
+
+```bash
+npm run build -- --base=/emporio-minas-delivery/
+```
+
+O deploy no domínio correto, na raiz, DEVE usar o build normal, sem
+essa flag:
+
+```bash
+npm run build
+```
+
+O código já usa `import.meta.env.BASE_URL` no roteador (`basename` do
+`BrowserRouter`) e nos caminhos de arquivos públicos (vídeo do Hero,
+poster, placeholder), então funciona nos dois casos sem mudar o
+`vite.config.ts`.
+
 ## Verificação
 
 - Conferidas as importações novas contra os arquivos existentes no

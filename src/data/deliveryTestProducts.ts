@@ -21,7 +21,7 @@
 import type { Category, PaginatedResult, Product } from "@/types";
 
 const TEST_STAMP = "2026-11-30T00:00:00.000Z";
-const PLACEHOLDER_IMAGE = "/placeholder.svg";
+const PLACEHOLDER_IMAGE = `${import.meta.env.BASE_URL}placeholder.svg`;
 
 export const DELIVERY_TEST_CATEGORIES: Category[] = [
   { id: 901, name: "Queijos", slug: "queijo", emoji: "", image_url: "", sort_order: 1, created_at: TEST_STAMP },

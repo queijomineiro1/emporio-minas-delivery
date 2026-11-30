@@ -22,7 +22,7 @@ interface Props {
 
 const ProductHero = ({ product, badge, gallery, qty, setQty, observation = "", setObservation, onAddToCart }: Props) => {
   const validGallery = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
-  const allImages = validGallery.length > 0 ? validGallery : (product.image_url ? [product.image_url] : ["/placeholder.svg"]);
+  const allImages = validGallery.length > 0 ? validGallery : (product.image_url ? [product.image_url] : [`${import.meta.env.BASE_URL}placeholder.svg`]);
   const [activeImg, setActiveImg] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);

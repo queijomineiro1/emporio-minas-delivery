@@ -54,8 +54,8 @@ const HeroSection = () => {
         {/* Elemento de Vídeo HTML5 */}
         <video
           ref={videoRef}
-          src="/videos/video-hero2.mp4"
-          poster="/images/framefinalvaca.png"
+          src={`${import.meta.env.BASE_URL}videos/video-hero2.mp4`}
+          poster={`${import.meta.env.BASE_URL}images/framefinalvaca.png`}
           autoPlay
           muted
           playsInline
