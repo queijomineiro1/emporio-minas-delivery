@@ -13,10 +13,14 @@ interface Props {
   gallery: string[];
   qty: number;
   setQty: React.Dispatch<React.SetStateAction<number>>;
+  // Opcionais para manter compatibilidade com outros chamadores:
+  // só a página do produto passa a observação do delivery.
+  observation?: string;
+  setObservation?: React.Dispatch<React.SetStateAction<string>>;
   onAddToCart: () => void;
 }
 
-const ProductHero = ({ product, badge, gallery, qty, setQty, onAddToCart }: Props) => {
+const ProductHero = ({ product, badge, gallery, qty, setQty, observation = "", setObservation, onAddToCart }: Props) => {
   const validGallery = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
   const allImages = validGallery.length > 0 ? validGallery : (product.image_url ? [product.image_url] : ["/placeholder.svg"]);
   const [activeImg, setActiveImg] = useState(0);
@@ -143,6 +147,26 @@ const ProductHero = ({ product, badge, gallery, qty, setQty, onAddToCart }: Prop
               <ShoppingCart size={20} />
               {outOfStock ? "Produto esgotado" : "Adicionar ao carrinho"}
             </motion.button>
+          </div>
+
+          {/* Observação do item no pedido de delivery */}
+          <div className="mb-5">
+            <label
+              htmlFor="product-observation"
+              className="mb-1.5 block text-sm font-medium text-foreground"
+            >
+              Observação deste item
+            </label>
+            <textarea
+              id="product-observation"
+              value={observation}
+              onChange={(e) => setObservation?.(e.target.value)}
+              placeholder="Ex.: ponto de maturação, corte, embalagem para presente"
+              maxLength={200}
+              rows={2}
+              disabled={outOfStock}
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary disabled:cursor-not-allowed disabled:opacity-40"
+            />
           </div>
 
           <MarketplaceButtons productId={product.id} />

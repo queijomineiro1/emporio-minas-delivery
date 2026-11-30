@@ -4,11 +4,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { CartProvider } from "@/contexts/CartContext";
+import { DeliveryProvider } from "@/contexts/DeliveryContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import Index from "./pages/Index";
 import ProductDetail from "./pages/ProductDetail";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
+import DeliveryCheckoutPage from "./pages/DeliveryCheckoutPage";
+import DeliverySuccessPage from "./pages/DeliverySuccessPage";
 import CheckoutSuccessPage from "./pages/CheckoutSuccessPage";
 import ShopPage from "./pages/ShopPage";
 import AccountLayout from "./pages/account/AccountLayout";
@@ -71,11 +74,14 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
+          <DeliveryProvider>
           <CartProvider>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/produto/:slug" element={<ProductDetail />} />
             <Route path="/carrinho" element={<CartPage />} />
+            <Route path="/delivery/checkout" element={<DeliveryCheckoutPage />} />
+            <Route path="/delivery/sucesso" element={<DeliverySuccessPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/checkout/sucesso" element={<CheckoutSuccessPage />} />
             <Route path="/loja" element={<ShopPage />} />
@@ -124,6 +130,7 @@ const App = () => (
           </Routes>
           <CookieBanner />
         </CartProvider>
+        </DeliveryProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

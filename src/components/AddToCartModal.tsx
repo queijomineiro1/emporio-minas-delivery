@@ -13,9 +13,10 @@ interface AddToCartModalProps {
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
   product: Product | null;
+  observation?: string;
 }
 
-const AddToCartModal = ({ open, onOpenChange, onClose, product }: AddToCartModalProps) => {
+const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: AddToCartModalProps) => {
   const navigate = useNavigate();
 
   if (!product) return null;
@@ -66,6 +67,12 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product }: AddToCartModal
               </p>
             </div>
           </div>
+
+          {observation?.trim() && (
+            <p className="text-xs sm:text-sm text-muted-foreground bg-white/60 border border-[#EAE2D5] rounded-xl px-3 py-2">
+              Observação: {observation.trim()}
+            </p>
+          )}
 
           {/* Action buttons */}
           <div className="flex flex-col gap-2.5 w-full">

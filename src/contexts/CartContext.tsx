@@ -20,9 +20,10 @@ interface CartContextValue {
   total: number;
   appliedCoupon: AppliedCoupon | null;
   couponLoading: boolean;
-  addItem: (product: Product, quantity?: number) => void;
+  addItem: (product: Product, quantity?: number, observation?: string) => void;
   removeItem: (productId: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
+  setItemObservation: (productId: number, observation: string) => void;
   clearCart: () => void;
   triggerBounce: () => void;
   applyCoupon: (code: string) => Promise<string | null>;
@@ -111,7 +112,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setCartBounce(false), 500);
   }, []);
 
-  const addItem = useCallback((product: Product, quantity = 1) => {
+  const addItem = useCallback((product: Product, quantity = 1, observation?: string) => {
+    const cleanObservation = observation?.trim() || undefined;
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       const currentQty = existing ? existing.quantity : 0;
@@ -135,21 +137,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const clampedQty = product.stock;
         if (existing) {
           return prev.map((i) =>
-            i.product.id === product.id ? { ...i, quantity: clampedQty } : i
+            i.product.id === product.id
+              ? { ...i, quantity: clampedQty, observation: cleanObservation ?? i.observation }
+              : i
           );
         }
-        return [...prev, { product, quantity: allowed }];
+        return [...prev, { product, quantity: allowed, observation: cleanObservation }];
       }
 
       if (existing) {
         return prev.map((i) =>
-          i.product.id === product.id ? { ...i, quantity: newQty } : i
+          i.product.id === product.id
+            ? { ...i, quantity: newQty, observation: cleanObservation ?? i.observation }
+            : i
         );
       }
-      return [...prev, { product, quantity }];
+      return [...prev, { product, quantity, observation: cleanObservation }];
     });
     triggerBounce();
   }, [triggerBounce, toast]);
+
+  const setItemObservation = useCallback((productId: number, observation: string) => {
+    const cleanObservation = observation.trim() || undefined;
+    setItems((prev) =>
+      prev.map((i) =>
+        i.product.id === productId ? { ...i, observation: cleanObservation } : i
+      )
+    );
+  }, []);
 
   const removeItem = useCallback((productId: number) => {
     setItems((prev) => prev.filter((i) => i.product.id !== productId));
@@ -267,10 +282,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items, cartCount, cartBounce, subtotal, deliveryFee, discount, total,
       appliedCoupon, couponLoading,
-      addItem, removeItem, updateQuantity, clearCart, triggerBounce,
+      addItem, removeItem, updateQuantity, setItemObservation, clearCart, triggerBounce,
       applyCoupon, removeCoupon,
     }),
-    [items, cartCount, cartBounce, subtotal, deliveryFee, discount, total, appliedCoupon, couponLoading, addItem, removeItem, updateQuantity, clearCart, triggerBounce, applyCoupon, removeCoupon]
+    [items, cartCount, cartBounce, subtotal, deliveryFee, discount, total, appliedCoupon, couponLoading, addItem, removeItem, updateQuantity, setItemObservation, clearCart, triggerBounce, applyCoupon, removeCoupon]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

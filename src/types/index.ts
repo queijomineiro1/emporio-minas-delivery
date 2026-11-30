@@ -119,6 +119,8 @@ export interface StockMovement {
 export interface CartItem {
   product: Product;
   quantity: number;
+  // Observação do cliente para este item no pedido de delivery.
+  observation?: string;
 }
 
 export interface Cart {

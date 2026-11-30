@@ -36,6 +36,7 @@ const ProductDetail = () => {
   const { cartCount, cartBounce, addItem } = useCart();
 
   const [qty, setQty] = useState(1);
+  const [observation, setObservation] = useState("");
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
 
   const pageContent: PageContent | null = useMemo(() => {
@@ -137,10 +138,10 @@ const ProductDetail = () => {
 
   const handleAddToCart = useCallback(() => {
     if (product) {
-      addItem(product, qty);
+      addItem(product, qty, observation);
       setModalProduct(product);
     }
-  }, [product, qty, addItem]);
+  }, [product, qty, observation, addItem]);
 
   const relatedProducts = useMemo(() => {
     const slugs = pageContent?.recommendations?.product_slugs;
@@ -222,6 +223,8 @@ const ProductDetail = () => {
             gallery={gallery}
             qty={qty}
             setQty={setQty}
+            observation={observation}
+            setObservation={setObservation}
             onAddToCart={handleAddToCart}
           />
         </div>
@@ -268,7 +271,7 @@ const ProductDetail = () => {
       )}
 
       <Footer />
-      <AddToCartModal open={!!modalProduct} onOpenChange={(o) => !o && setModalProduct(null)} product={modalProduct} />
+      <AddToCartModal open={!!modalProduct} onOpenChange={(o) => !o && setModalProduct(null)} product={modalProduct} observation={observation} />
     </div>
   );
 };
