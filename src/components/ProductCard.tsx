@@ -1,0 +1,140 @@
+import { useState, useRef } from "react";
+import { ShoppingCart, Heart, Star } from "lucide-react";
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import type { Product } from "@/types";
+
+interface ProductCardProps {
+  product: Product;
+  onAdd: (product: Product, cardRef: React.RefObject<HTMLDivElement>) => void;
+  onRemove?: () => void;
+}
+
+const ProductCard = ({ product, onAdd }: ProductCardProps) => {
+  const [favorite, setFavorite] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const outOfStock = product.stock <= 0;
+
+  // Review count based on product id for consistency
+  const reviewCount = 45 + (((typeof product.id === "number" ? product.id : 1) * 17) % 110);
+
+  const handleAdd = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (outOfStock) return;
+    onAdd(product, cardRef);
+  };
+
+  const toggleFavorite = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFavorite((prev) => !prev);
+  };
+
+  const handleCardClick = () => {
+    navigate(`/produto/${product.slug}`);
+  };
+
+  return (
+    <motion.div
+      ref={cardRef}
+      initial={{ opacity: 0, y: 15 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.4 }}
+      onClick={handleCardClick}
+      className={`group relative flex flex-col justify-between p-3.5 sm:p-4 w-full cursor-pointer rounded-2xl bg-white border border-[#EAE2D5] shadow-xs hover:shadow-lg hover:border-[#D9CFC0] transition-all duration-300 ${
+        outOfStock ? "opacity-75" : ""
+      }`}
+    >
+      <div>
+        {/* Top Actions: Wishlist Heart */}
+        <div className="flex items-center justify-end gap-2 mb-2 min-h-[24px]">
+          <button
+            onClick={toggleFavorite}
+            aria-label={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            className="p-1 rounded-full text-muted-foreground/60 hover:text-[#C91F26] transition-colors ml-auto"
+          >
+            <Heart
+              size={17}
+              className={favorite ? "fill-[#C91F26] text-[#C91F26]" : "text-muted-foreground/60"}
+            />
+          </button>
+        </div>
+
+        {/* Product Image */}
+        <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-[#FAF7F2] mb-3 flex items-center justify-center p-1">
+          <img
+            src={product.image_url}
+            alt={product.name}
+            loading="lazy"
+            className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
+          />
+          {outOfStock && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
+              <span className="bg-[#1A1613] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                Esgotado
+              </span>
+            </span>
+          )}
+        </div>
+
+        {/* Product Info */}
+        <div className="flex flex-col">
+          <h3 className="font-sans-body text-xs sm:text-sm font-semibold text-[#1A1613] leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-[#C98D1B] transition-colors">
+            {product.name}
+          </h3>
+
+          {product.weight && (
+            <p className="text-[11px] text-[#786C60] mt-0.5">{product.weight}</p>
+          )}
+
+          {/* Rating Stars */}
+          <div className="flex items-center gap-1 mt-1.5">
+            <div className="flex text-[#C98D1B]">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star key={i} size={13} className="fill-[#C98D1B]" />
+              ))}
+            </div>
+            <span className="text-[11px] text-[#786C60] font-medium">({reviewCount})</span>
+          </div>
+
+          {/* Price */}
+          <div className="mt-2.5 mb-3">
+            {product.sale_price != null && Number(product.sale_price) > 0 ? (
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-xs text-[#786C60] line-through">
+                  R$ {product.price.toFixed(2).replace(".", ",")}
+                </span>
+                <span className="text-base sm:text-lg font-bold text-[#1A1613]">
+                  R$ {Number(product.sale_price).toFixed(2).replace(".", ",")}
+                </span>
+              </div>
+            ) : (
+              <p className="text-base sm:text-lg font-bold text-[#1A1613]">
+                R$ {product.price.toFixed(2).replace(".", ",")}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Full-width Black Pill Action Button "ADICIONAR" */}
+      <div onClick={(e) => e.stopPropagation()}>
+        <button
+          onClick={handleAdd}
+          disabled={outOfStock}
+          className={`w-full py-2.5 px-4 rounded-full font-sans-body text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 shadow-xs active:scale-95 ${
+            outOfStock
+              ? "bg-muted text-muted-foreground cursor-not-allowed"
+              : "bg-[#1A1613] hover:bg-[#C98D1B] text-white"
+          }`}
+        >
+          <ShoppingCart size={15} />
+          <span>ADICIONAR</span>
+        </button>
+      </div>
+    </motion.div>
+  );
+};
+
+export default ProductCard;

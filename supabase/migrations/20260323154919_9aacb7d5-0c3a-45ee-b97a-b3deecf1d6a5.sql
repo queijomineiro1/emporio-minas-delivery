@@ -1,0 +1,4 @@
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS length_cm numeric NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS width_cm numeric NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS height_cm numeric NOT NULL DEFAULT 0;

@@ -1,0 +1,1 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS page_content jsonb DEFAULT '{}'::jsonb;
