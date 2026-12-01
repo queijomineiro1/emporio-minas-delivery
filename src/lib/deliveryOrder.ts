@@ -28,21 +28,56 @@ export interface DeliveryAddress {
   state: string;
 }
 
-/** Status do pedido no dia a dia do delivery, no modelo do delivery digital. */
+/**
+ * Status do pedido no dia a dia do delivery, no modelo do painel
+ * lojista observado: Novos, Aguardando, Em Preparo, Em Rota,
+ * Aguardando Retirada, Pronto, Finalizado, Cancelado e Excluído.
+ * "Pronto" é o status da retirada pronta; "Finalizado" é o pedido
+ * concluído (entregue ou retirado). Pedidos salvos com os status
+ * antigos ("Saiu para entrega", "Entregue") são migrados na leitura
+ * para "Em Rota" e "Finalizado".
+ */
 export type DeliveryOrderStatus =
   | "Novo"
+  | "Aguardando"
   | "Em preparo"
-  | "Saiu para entrega"
-  | "Entregue"
-  | "Cancelado";
+  | "Em Rota"
+  | "Aguardando retirada"
+  | "Pronto"
+  | "Finalizado"
+  | "Cancelado"
+  | "Excluído";
 
 export const DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
   "Novo",
+  "Aguardando",
   "Em preparo",
-  "Saiu para entrega",
-  "Entregue",
+  "Em Rota",
+  "Aguardando retirada",
+  "Pronto",
+  "Finalizado",
   "Cancelado",
+  "Excluído",
 ];
+
+/** Status antigos, migrados na leitura para os status atuais. */
+const LEGACY_STATUS_MAP: Record<string, DeliveryOrderStatus> = {
+  "Saiu para entrega": "Em Rota",
+  Entregue: "Finalizado",
+};
+
+export function normalizeDeliveryOrderStatus(status: unknown): DeliveryOrderStatus {
+  if (typeof status === "string" && status in LEGACY_STATUS_MAP) {
+    return LEGACY_STATUS_MAP[status];
+  }
+  if (
+    typeof status === "string" &&
+    (DELIVERY_ORDER_STATUSES as string[]).includes(status)
+  ) {
+    return status as DeliveryOrderStatus;
+  }
+  return "Novo";
+}
 
 export interface DeliveryOrder {
   code: string;
@@ -50,6 +85,12 @@ export interface DeliveryOrder {
   // do fluxo testado na Pizzaria Master. O status pode avançar no
   // painel do admin; a mudança fica salva neste navegador.
   status: DeliveryOrderStatus;
+  /** Código do cupom usado, quando houver (só exibição no painel). */
+  couponCode?: string;
+  /** Tempo de preparo do pedido em minutos, definido no painel. */
+  prepTimeMinutes?: number;
+  /** Funcionário responsável pelo pedido, definido no painel. */
+  employeeName?: string;
   items: DeliveryOrderItem[];
   customerName: string;
   customerPhone: string;
@@ -173,9 +214,29 @@ export function loadDeliveryOrders(): DeliveryOrder[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as DeliveryOrder[];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Migra status antigos para os status atuais do painel.
+    return parsed.map((o) => ({
+      ...o,
+      status: normalizeDeliveryOrderStatus(o.status),
+    }));
   } catch {
     return [];
+  }
+}
+
+/** Atualiza campos de um pedido do delivery neste navegador. */
+export function updateDeliveryOrder(
+  code: string,
+  patch: Partial<DeliveryOrder>
+): void {
+  try {
+    const list = loadDeliveryOrders().map((o) =>
+      o.code === code ? { ...o, ...patch, code: o.code } : o
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch {
+    // Armazenamento indisponível: a mudança não fica salva.
   }
 }
 
@@ -184,25 +245,15 @@ export function updateDeliveryOrderStatus(
   code: string,
   status: DeliveryOrderStatus
 ): void {
-  try {
-    const list = loadDeliveryOrders().map((o) =>
-      o.code === code ? { ...o, status } : o
-    );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
-  } catch {
-    // Armazenamento indisponível: a mudança não fica salva.
-  }
+  updateDeliveryOrder(code, { status });
+}
+
+/** Marca um pedido do delivery como Excluído (sem apagar o registro). */
+export function deleteDeliveryOrder(code: string): void {
+  updateDeliveryOrder(code, { status: "Excluído" });
 }
 
 export function loadDeliveryOrderByCode(code: string): DeliveryOrder | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as DeliveryOrder[];
-    if (!Array.isArray(parsed)) return null;
-    return parsed.find((o) => o.code === code) || null;
-  } catch {
-    return null;
-  }
+  return loadDeliveryOrders().find((o) => o.code === code) || null;
 }
 

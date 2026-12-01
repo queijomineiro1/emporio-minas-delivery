@@ -202,6 +202,13 @@ export default function AdminCategoriesPage() {
         </div>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        "No cardápio" segue a regra da vitrine: categorias com produtos
+        aparecem; sem produtos, ficam ocultas. Não há um botão de
+        exibir/ocultar por categoria no banco — a exibição depende dos
+        produtos cadastrados.
+      </p>
+
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -219,6 +226,7 @@ export default function AdminCategoriesPage() {
                 <TableHead className="hidden md:table-cell">Slug</TableHead>
                 <TableHead className="hidden md:table-cell">Imagem</TableHead>
                 <TableHead>Produtos</TableHead>
+                <TableHead className="hidden md:table-cell">No cardápio</TableHead>
                 <TableHead className="hidden sm:table-cell">Ordem</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -255,6 +263,11 @@ export default function AdminCategoriesPage() {
                   <TableCell>
                     <Badge variant="outline" className="text-xs">{productCounts[c.slug] || 0}</Badge>
                   </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <Badge variant={(productCounts[c.slug] || 0) > 0 ? "default" : "secondary"} className="text-xs">
+                      {(productCounts[c.slug] || 0) > 0 ? "Exibida" : "Oculta (sem produtos)"}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{c.sort_order}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
@@ -267,7 +280,7 @@ export default function AdminCategoriesPage() {
                 </TableRow>
               ))}
               {categories.length === 0 && (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Nenhuma categoria cadastrada.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="text-center py-8 text-muted-foreground">Nenhuma categoria cadastrada.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

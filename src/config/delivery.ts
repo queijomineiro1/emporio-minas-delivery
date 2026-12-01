@@ -30,6 +30,20 @@ export interface DeliverySettings {
   whatsappNumber: string;
   whatsappNumberConfirmed: boolean;
   printerConfigured: boolean;
+  // Definições do delivery, no modelo do painel lojista: valores
+  // informativos do painel (0 = não definido). Não mudam o
+  // comportamento do checkout até serem ligados a ele.
+  avgDeliveryMinutes: number;
+  avgPickupMinutes: number;
+  maxDistanceKm: number;
+  maxOrderValue: number;
+  acceptScheduledOrders: boolean;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  scheduledEnabled: boolean;
+  // Horário por dia da semana ("24h" reflete o funcionamento 24h
+  // atual). Chaves: dom, seg, ter, qua, qui, sex, sab.
+  hoursByDay: Record<string, string>;
 }
 
 export const DELIVERY_CONFIG: DeliverySettings = {
@@ -79,6 +93,27 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // implementada na v1. Quando o modelo for confirmado, a impressão
   // deve ser decidida aqui, em um único lugar.
   printerConfigured: false,
+
+  // Definições do painel (informativo até ligar ao checkout): sem
+  // tempo médio, distância máxima ou pedido máximo definidos.
+  avgDeliveryMinutes: 0,
+  avgPickupMinutes: 0,
+  maxDistanceKm: 0,
+  maxOrderValue: 0,
+  // Agendamento já existe no checkout do delivery (até 7 dias).
+  acceptScheduledOrders: true,
+  deliveryEnabled: true,
+  pickupEnabled: true,
+  scheduledEnabled: true,
+  hoursByDay: {
+    dom: "24h",
+    seg: "24h",
+    ter: "24h",
+    qua: "24h",
+    qui: "24h",
+    sex: "24h",
+    sab: "24h",
+  },
 };
 
 /** Padrões usados quando nada foi salvo no painel do admin. */
@@ -164,7 +199,26 @@ export function validateDeliverySettings(
   if (digits.length < 10 || digits.length > 13) {
     errors.whatsappNumber = "Informe o número do WhatsApp com DDD, só dígitos.";
   }
+  for (const field of ["avgDeliveryMinutes", "avgPickupMinutes", "maxDistanceKm", "maxOrderValue"] as const) {
+    const value = Number(settings[field]);
+    if (!Number.isFinite(value) || value < 0) {
+      errors[field] = "Informe um valor válido, zero ou maior (zero = não definido).";
+    }
+  }
   return errors;
+}
+
+const WEEK_DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
+
+function mergeHoursByDay(value: unknown): Record<string, string> {
+  const fallback = DEFAULT_DELIVERY_SETTINGS.hoursByDay;
+  if (!isRecord(value)) return { ...fallback };
+  const merged: Record<string, string> = { ...fallback };
+  for (const day of WEEK_DAYS) {
+    const text = value[day];
+    if (typeof text === "string" && text.trim()) merged[day] = text.trim();
+  }
+  return merged;
 }
 
 function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
@@ -213,6 +267,15 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
       DEFAULT_DELIVERY_SETTINGS.freeDeliveryThreshold
     ),
     minimumOrder: asNumber(partial.minimumOrder, DEFAULT_DELIVERY_SETTINGS.minimumOrder),
+    avgDeliveryMinutes: asNumber(partial.avgDeliveryMinutes, DEFAULT_DELIVERY_SETTINGS.avgDeliveryMinutes),
+    avgPickupMinutes: asNumber(partial.avgPickupMinutes, DEFAULT_DELIVERY_SETTINGS.avgPickupMinutes),
+    maxDistanceKm: asNumber(partial.maxDistanceKm, DEFAULT_DELIVERY_SETTINGS.maxDistanceKm),
+    maxOrderValue: asNumber(partial.maxOrderValue, DEFAULT_DELIVERY_SETTINGS.maxOrderValue),
+    acceptScheduledOrders: asBoolean(partial.acceptScheduledOrders, DEFAULT_DELIVERY_SETTINGS.acceptScheduledOrders),
+    deliveryEnabled: asBoolean(partial.deliveryEnabled, DEFAULT_DELIVERY_SETTINGS.deliveryEnabled),
+    pickupEnabled: asBoolean(partial.pickupEnabled, DEFAULT_DELIVERY_SETTINGS.pickupEnabled),
+    scheduledEnabled: asBoolean(partial.scheduledEnabled, DEFAULT_DELIVERY_SETTINGS.scheduledEnabled),
+    hoursByDay: mergeHoursByDay(partial.hoursByDay),
   };
 }
 

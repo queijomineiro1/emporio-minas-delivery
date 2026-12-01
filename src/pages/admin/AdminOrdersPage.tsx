@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Search, Eye, CreditCard, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Search, Eye, CreditCard, Trash2, Printer, MessageCircle } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,10 @@ import { useToast } from "@/hooks/use-toast";
 import {
   DELIVERY_ORDER_STATUSES,
   DELIVERY_PAYMENT_LABELS,
+  buildWhatsAppUrl,
+  deleteDeliveryOrder,
   loadDeliveryOrders,
+  updateDeliveryOrder,
   updateDeliveryOrderStatus,
   type DeliveryOrder,
   type DeliveryOrderStatus,
@@ -54,15 +58,19 @@ const methodLabels: Record<string, string> = {
 
 const formatPrice = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
-// Status do delivery, no modelo do delivery digital. Os pedidos do
-// delivery ficam salvos neste navegador (localStorage); a mudança de
-// status aqui não vai ao Supabase nem à impressora.
+// Status do delivery, no modelo do painel lojista observado. Os
+// pedidos do delivery ficam salvos neste navegador (localStorage); a
+// mudança de status aqui não vai ao Supabase nem à impressora.
 const deliveryStatusMap: Record<DeliveryOrderStatus, { label: string; cls: string }> = {
   "Novo": { label: "Novo", cls: "bg-secondary/20 text-secondary" },
+  "Aguardando": { label: "Aguardando", cls: "bg-secondary/20 text-secondary" },
   "Em preparo": { label: "Em preparo", cls: "bg-secondary/20 text-secondary" },
-  "Saiu para entrega": { label: "Saiu para entrega", cls: "bg-accent/20 text-accent" },
-  "Entregue": { label: "Entregue", cls: "bg-accent/20 text-accent" },
+  "Em Rota": { label: "Em Rota", cls: "bg-accent/20 text-accent" },
+  "Aguardando retirada": { label: "Aguardando retirada", cls: "bg-secondary/20 text-secondary" },
+  "Pronto": { label: "Pronto", cls: "bg-accent/20 text-accent" },
+  "Finalizado": { label: "Finalizado", cls: "bg-accent/20 text-accent" },
   "Cancelado": { label: "Cancelado", cls: "bg-destructive/20 text-destructive" },
+  "Excluído": { label: "Excluído", cls: "bg-muted text-muted-foreground" },
 };
 
 type OrderItem = {
@@ -98,12 +106,23 @@ export default function AdminOrdersPage() {
   const [deliverySearch, setDeliverySearch] = useState("");
   const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
   const [deliveryModeFilter, setDeliveryModeFilter] = useState("all");
+  const [deliveryPaymentFilter, setDeliveryPaymentFilter] = useState("all");
+  const [deliveryPeriodFilter, setDeliveryPeriodFilter] = useState("all");
   const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     getOrders().then((r) => setOrders(r.data || []));
     setDeliveryOrders(loadDeliveryOrders());
   }, []);
+
+  // Link direto do KDS (?code=...): abre o detalhe do pedido.
+  useEffect(() => {
+    const code = searchParams.get("code");
+    if (!code) return;
+    const found = loadDeliveryOrders().find((o) => o.code === code);
+    if (found) setDeliveryDetail(found);
+  }, [searchParams]);
 
   const handleDeliveryStatusChange = (code: string, newStatus: DeliveryOrderStatus) => {
     updateDeliveryOrderStatus(code, newStatus);
@@ -112,6 +131,33 @@ export default function AdminOrdersPage() {
     );
     setDeliveryDetail((prev) => (prev?.code === code ? { ...prev, status: newStatus } : prev));
     toast({ title: "Status do pedido do delivery atualizado!" });
+  };
+
+  const deliveryCounts = (status: string) =>
+    status === "all"
+      ? deliveryOrders.length
+      : deliveryOrders.filter((o) => o.status === status).length;
+
+  const handleDeleteDeliveryOrder = (code: string) => {
+    if (!confirm(`Excluir o pedido ${code}? Ele ficará com o status Excluído.`)) return;
+    deleteDeliveryOrder(code);
+    setDeliveryOrders((prev) =>
+      prev.map((o) => (o.code === code ? { ...o, status: "Excluído" as DeliveryOrderStatus } : o))
+    );
+    setDeliveryDetail((prev) => (prev?.code === code ? { ...prev, status: "Excluído" as DeliveryOrderStatus } : prev));
+    toast({ title: "Pedido excluído!" });
+  };
+
+  const handleSaveDeliveryDetail = () => {
+    if (!deliveryDetail) return;
+    updateDeliveryOrder(deliveryDetail.code, {
+      employeeName: deliveryDetail.employeeName,
+      prepTimeMinutes: deliveryDetail.prepTimeMinutes,
+    });
+    setDeliveryOrders((prev) =>
+      prev.map((o) => (o.code === deliveryDetail.code ? deliveryDetail : o))
+    );
+    toast({ title: "Detalhes do pedido salvos!" });
   };
 
   const filteredDelivery = deliveryOrders.filter((o) => {
@@ -123,7 +169,15 @@ export default function AdminOrdersPage() {
       o.customerPhone.replace(/\D/g, "").includes(q.replace(/\D/g, ""));
     const matchStatus = deliveryStatusFilter === "all" || o.status === deliveryStatusFilter;
     const matchMode = deliveryModeFilter === "all" || o.mode === deliveryModeFilter;
-    return matchSearch && matchStatus && matchMode;
+    const matchPayment = deliveryPaymentFilter === "all" || o.paymentMethod === deliveryPaymentFilter;
+    const created = new Date(o.createdAt).getTime();
+    const now = Date.now();
+    const matchPeriod =
+      deliveryPeriodFilter === "all" ||
+      (deliveryPeriodFilter === "today" && created >= new Date(new Date().toDateString()).getTime()) ||
+      (deliveryPeriodFilter === "7d" && created >= now - 7 * 24 * 60 * 60 * 1000) ||
+      (deliveryPeriodFilter === "30d" && created >= now - 30 * 24 * 60 * 60 * 1000);
+    return matchSearch && matchStatus && matchMode && matchPayment && matchPeriod;
   });
 
   const openDetail = async (order: any) => {
@@ -182,10 +236,25 @@ export default function AdminOrdersPage() {
             Pedidos feitos pelo checkout do delivery, com status Novo no
             início. Ficam salvos neste navegador e não vão ao Supabase.
           </p>
-          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+          {/* Contadores por status, no modelo do painel lojista. */}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {[{ value: "all", label: "Todos" }, ...DELIVERY_ORDER_STATUSES.map((s) => ({ value: s, label: deliveryStatusMap[s].label }))].map((c) => (
+              <Button
+                key={c.value}
+                type="button"
+                variant={deliveryStatusFilter === c.value ? "default" : "outline"}
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setDeliveryStatusFilter(c.value)}
+              >
+                {c.label} ({deliveryCounts(c.value)})
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 pt-1 flex-wrap">
             <div className="flex items-center gap-2 flex-1">
               <Search className="h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Buscar por código, cliente ou telefone..." value={deliverySearch} onChange={(e) => setDeliverySearch(e.target.value)} className="max-w-xs" />
+              <Input placeholder="Buscar por pedido, cliente ou telefone..." value={deliverySearch} onChange={(e) => setDeliverySearch(e.target.value)} className="max-w-xs" />
             </div>
             <Select value={deliveryStatusFilter} onValueChange={setDeliveryStatusFilter}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
@@ -204,17 +273,35 @@ export default function AdminOrdersPage() {
                 <SelectItem value="retirada">Retirada</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={deliveryPaymentFilter} onValueChange={setDeliveryPaymentFilter}>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os pagamentos</SelectItem>
+                {(Object.keys(DELIVERY_PAYMENT_LABELS) as Array<keyof typeof DELIVERY_PAYMENT_LABELS>).map((m) => (
+                  <SelectItem key={m} value={m}>{DELIVERY_PAYMENT_LABELS[m]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={deliveryPeriodFilter} onValueChange={setDeliveryPeriodFilter}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todo o período</SelectItem>
+                <SelectItem value="today">Hoje</SelectItem>
+                <SelectItem value="7d">Últimos 7 dias</SelectItem>
+                <SelectItem value="30d">Últimos 30 dias</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Código</TableHead>
-                <TableHead className="hidden md:table-cell">Data</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead className="hidden lg:table-cell">Modo</TableHead>
+                <TableHead>Hora</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead className="hidden lg:table-cell">Entrega</TableHead>
+                <TableHead className="hidden md:table-cell">Pagamento</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>Ações</TableHead>
               </TableRow>
@@ -227,16 +314,26 @@ export default function AdminOrdersPage() {
                 const s = deliveryStatusMap[o.status];
                 return (
                   <TableRow key={o.code}>
-                    <TableCell className="font-medium">{o.code}</TableCell>
-                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{new Date(o.createdAt).toLocaleString("pt-BR")}</TableCell>
+                    <TableCell className="text-sm">
+                      {new Date(o.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                      <span className="block text-xs text-muted-foreground">{o.code}</span>
+                    </TableCell>
+                    <TableCell><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.cls}`}>{s.label}</span></TableCell>
                     <TableCell className="text-sm">{o.customerName}<span className="block text-xs text-muted-foreground">{o.customerPhone}</span></TableCell>
                     <TableCell className="hidden lg:table-cell text-sm">{o.mode === "entrega" ? "Entrega" : "Retirada"}</TableCell>
-                    <TableCell><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.cls}`}>{s.label}</span></TableCell>
+                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{DELIVERY_PAYMENT_LABELS[o.paymentMethod]}</TableCell>
                     <TableCell className="font-medium">{formatBRL(o.total)}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDeliveryDetail(o)}>
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDeliveryDetail(o)}>
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                        {o.status !== "Excluído" && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDeleteDeliveryOrder(o.code)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -541,6 +638,44 @@ export default function AdminOrdersPage() {
                   </Select>
                 </Detail>
               </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <p className="text-xs text-muted-foreground">Funcionário responsável</p>
+                  <Input
+                    value={deliveryDetail.employeeName || ""}
+                    onChange={(e) => setDeliveryDetail({ ...deliveryDetail, employeeName: e.target.value })}
+                    placeholder="A definir"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-xs text-muted-foreground">Tempo de preparo (min)</p>
+                  <Input
+                    type="number"
+                    value={deliveryDetail.prepTimeMinutes ?? ""}
+                    onChange={(e) => setDeliveryDetail({ ...deliveryDetail, prepTimeMinutes: e.target.value === "" ? undefined : Number(e.target.value) })}
+                    placeholder="Ex.: 30"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={handleSaveDeliveryDetail}>Salvar responsável e tempo</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => toast({ title: "Impressão não configurada", description: "A impressora do delivery ainda está a definir; nada foi impresso." })}
+                >
+                  <Printer className="h-3.5 w-3.5 mr-1.5" /> Imprimir
+                </Button>
+                {buildWhatsAppUrl(deliveryDetail) ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={buildWhatsAppUrl(deliveryDetail) as string} target="_blank" rel="noreferrer">
+                      <MessageCircle className="h-3.5 w-3.5 mr-1.5" /> WhatsApp
+                    </a>
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" disabled>WhatsApp</Button>
+                )}
+              </div>
               {deliveryDetail.mode === "entrega" && deliveryDetail.address && (
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Endereço de entrega</p>
@@ -599,6 +734,18 @@ export default function AdminOrdersPage() {
                 {deliveryDetail.notes && (
                   <p className="text-sm text-muted-foreground">Observação do pedido: {deliveryDetail.notes}</p>
                 )}
+              </div>
+              <Separator />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Resumo</p>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total de itens</span><span>{deliveryDetail.items.reduce((sum, item) => sum + item.quantity, 0)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Taxa de entrega</span><span>{deliveryDetail.deliveryFee > 0 ? formatBRL(deliveryDetail.deliveryFee) : "Grátis"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Cupom</span><span>{deliveryDetail.couponCode || "—"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Desconto</span><span>{deliveryDetail.discount > 0 ? `-${formatBRL(deliveryDetail.discount)}` : formatBRL(0)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{formatBRL(deliveryDetail.subtotal)}</span></div>
+                  <div className="flex justify-between font-semibold"><span>Total</span><span>{formatBRL(deliveryDetail.total)}</span></div>
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 Origem: este navegador. A mudança de status fica salva aqui e

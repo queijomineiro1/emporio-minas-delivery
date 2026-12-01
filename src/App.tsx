@@ -37,6 +37,7 @@ import AdminProductsPage from "./pages/admin/AdminProductsPage";
 import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
 import AdminStockPage from "./pages/admin/AdminStockPage";
 import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
+import AdminKDSPage from "./pages/admin/AdminKDSPage";
 import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
 import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminUaiCoinPage from "./pages/admin/AdminUaiCoinPage";
@@ -109,6 +110,7 @@ const App = () => (
               <Route path="produtos/categorias" element={<AdminCategoriesPage />} />
               <Route path="produtos/estoque" element={<AdminStockPage />} />
               <Route path="pedidos" element={<AdminOrdersPage />} />
+              <Route path="kds" element={<AdminKDSPage />} />
               <Route path="clientes" element={<AdminCustomersPage />} />
               <Route path="cupons" element={<AdminCouponsPage />} />
               <Route path="uai-coin" element={<AdminUaiCoinPage />} />

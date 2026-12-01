@@ -24,6 +24,16 @@ function FieldError({ error }: { error?: string }) {
   return <p className="text-xs text-destructive mt-1">{error}</p>;
 }
 
+const OFFER_DAYS: Array<{ key: string; label: string }> = [
+  { key: "dom", label: "Dom" },
+  { key: "seg", label: "Seg" },
+  { key: "ter", label: "Ter" },
+  { key: "qua", label: "Qua" },
+  { key: "qui", label: "Qui" },
+  { key: "sex", label: "Sex" },
+  { key: "sab", label: "Sáb" },
+];
+
 function RequiredLabel({ children }: { children: React.ReactNode }) {
   return <Label>{children} <span className="text-destructive">*</span></Label>;
 }
@@ -158,6 +168,16 @@ export function GeneralTab({ form, onChange, errors }: Props) {
           <Input type="number" step="0.01" value={form.sale_price} onChange={(e) => onChange({ sale_price: e.target.value })} placeholder="Deixe vazio se não houver promoção" />
         </div>
       </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Preço de custo (R$)</Label>
+          <Input type="number" step="0.01" value={form.cost_price} onChange={(e) => onChange({ cost_price: e.target.value })} placeholder="Só para o painel, não aparece na vitrine" />
+        </div>
+        <div className="space-y-2">
+          <Label>Tempo de preparo (min)</Label>
+          <Input type="number" value={form.prep_time_minutes} onChange={(e) => onChange({ prep_time_minutes: e.target.value })} placeholder="Ex.: 30" />
+        </div>
+      </div>
       <div className="space-y-2">
         <Label>Peso/volume (como está no cadastro)</Label>
         <Input value={form.weight} onChange={(e) => onChange({ weight: e.target.value })} placeholder="Ex.: 620g, 720ml, 600" />
@@ -169,16 +189,40 @@ export function GeneralTab({ form, onChange, errors }: Props) {
       </div>
 
       {form.sale_price && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Início da promoção</Label>
-            <Input type="date" value={form.sale_start} onChange={(e) => onChange({ sale_start: e.target.value })} />
+        <>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Início da promoção</Label>
+              <Input type="date" value={form.sale_start} onChange={(e) => onChange({ sale_start: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Fim da promoção</Label>
+              <Input type="date" value={form.sale_end} onChange={(e) => onChange({ sale_end: e.target.value })} />
+            </div>
           </div>
           <div className="space-y-2">
-            <Label>Fim da promoção</Label>
-            <Input type="date" value={form.sale_end} onChange={(e) => onChange({ sale_end: e.target.value })} />
+            <Label>Dias da oferta</Label>
+            <div className="flex flex-wrap gap-2">
+              {OFFER_DAYS.map((day) => {
+                const selected = form.offer_days.split(",").filter(Boolean).includes(day.key);
+                return (
+                  <label key={day.key} className="flex items-center gap-1.5 cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted/50">
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={(v) => {
+                        const days = form.offer_days.split(",").filter(Boolean);
+                        const next = v ? [...days, day.key] : days.filter((d) => d !== day.key);
+                        onChange({ offer_days: next.join(",") });
+                      }}
+                    />
+                    {day.label}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">Dias em que o preço da oferta vale. Vazio = todos os dias.</p>
           </div>
-        </div>
+        </>
       )}
 
       {/* Tipo */}

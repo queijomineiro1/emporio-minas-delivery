@@ -42,6 +42,11 @@ export interface ProductFormData {
   sale_price: string;
   sale_start: string;
   sale_end: string;
+  // Campos do modelo do delivery, guardados em page_content (sem
+  // coluna própria no banco): custo, tempo de preparo e dias da oferta.
+  cost_price: string;
+  prep_time_minutes: string;
+  offer_days: string;
   is_featured: boolean;
   is_active: boolean;
   is_virtual: boolean;
@@ -108,6 +113,9 @@ export const defaultFormData: ProductFormData = {
   sale_price: "",
   sale_start: "",
   sale_end: "",
+  cost_price: "",
+  prep_time_minutes: "",
+  offer_days: "",
   is_featured: false,
   is_active: true,
   is_virtual: false,

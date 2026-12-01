@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Package, ShoppingCart, Users, Tag, Coins,
   BarChart3, Settings, LogOut, Megaphone, ChevronDown,
-  Store, CreditCard, Truck, Mail, Globe,
+  Store, CreditCard, Truck, Mail, Globe, LayoutGrid,
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
@@ -50,6 +50,7 @@ type SimpleItem = { title: string; url: string; icon: React.ElementType };
 
 const primaryItems: SimpleItem[] = [
   { title: "Pedidos", url: "/painel/admin/pedidos", icon: ShoppingCart },
+  { title: "KDS", url: "/painel/admin/kds", icon: LayoutGrid },
   { title: "Cupons", url: "/painel/admin/cupons", icon: Tag },
   { title: "Clientes", url: "/painel/admin/clientes", icon: Users },
   { title: "Relatórios", url: "/painel/admin/relatorios", icon: BarChart3 },
@@ -151,12 +152,12 @@ export function AdminSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {renderSimpleItems([primaryItems[0]])}
+              {renderSimpleItems(primaryItems.slice(0, 2))}
               {renderSubmenu("Produtos", Package, isProductsSection, productSubItems, "collapsible")}
-              {renderSimpleItems(primaryItems.slice(1, 3))}
+              {renderSimpleItems(primaryItems.slice(2, 4))}
               {renderSubmenu("Entregas", Truck, isShippingSection, shippingSubItems, "collapsible-ship")}
               {renderSubmenu("Pagamentos", CreditCard, isPaymentsSection, paymentSubItems, "collapsible-pay")}
-              {renderSimpleItems(primaryItems.slice(3))}
+              {renderSimpleItems(primaryItems.slice(4))}
             </SidebarMenu>
           </SidebarGroupContent>
           <SidebarGroupLabel>Loja (e-commerce)</SidebarGroupLabel>

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import {
@@ -15,7 +17,18 @@ import {
 } from "@/config/delivery";
 import { maskCep } from "@/lib/masks";
 
+const WEEK_DAY_LABELS: Array<{ key: string; label: string }> = [
+  { key: "dom", label: "Domingo" },
+  { key: "seg", label: "Segunda" },
+  { key: "ter", label: "Terça" },
+  { key: "qua", label: "Quarta" },
+  { key: "qui", label: "Quinta" },
+  { key: "sex", label: "Sexta" },
+  { key: "sab", label: "Sábado" },
+];
+
 type FormState = {
+  storeName: string;
   pickupAddressLabel: string;
   pickupAddress: string;
   pickupCep: string;
@@ -27,10 +40,20 @@ type FormState = {
   minimumOrder: string;
   deliveryAreaLabel: string;
   whatsappNumber: string;
+  avgDeliveryMinutes: string;
+  avgPickupMinutes: string;
+  maxDistanceKm: string;
+  maxOrderValue: string;
+  acceptScheduledOrders: boolean;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  scheduledEnabled: boolean;
+  hoursByDay: Record<string, string>;
 };
 
 function toForm(settings: DeliverySettings): FormState {
   return {
+    storeName: settings.storeName,
     pickupAddressLabel: settings.pickupAddressLabel,
     pickupAddress: settings.pickupAddress,
     pickupCep: settings.pickupCep,
@@ -42,6 +65,15 @@ function toForm(settings: DeliverySettings): FormState {
     minimumOrder: String(settings.minimumOrder).replace(".", ","),
     deliveryAreaLabel: settings.deliveryAreaLabel,
     whatsappNumber: settings.whatsappNumber,
+    avgDeliveryMinutes: String(settings.avgDeliveryMinutes),
+    avgPickupMinutes: String(settings.avgPickupMinutes),
+    maxDistanceKm: String(settings.maxDistanceKm).replace(".", ","),
+    maxOrderValue: String(settings.maxOrderValue).replace(".", ","),
+    acceptScheduledOrders: settings.acceptScheduledOrders,
+    deliveryEnabled: settings.deliveryEnabled,
+    pickupEnabled: settings.pickupEnabled,
+    scheduledEnabled: settings.scheduledEnabled,
+    hoursByDay: { ...settings.hoursByDay },
   };
 }
 
@@ -66,9 +98,20 @@ export default function AdminDeliverySettingsPage() {
     setSaved(false);
   };
 
+  const setBoolField = (field: keyof FormState, value: boolean) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setSaved(false);
+  };
+
+  const setDayHours = (day: string, value: string) => {
+    setForm((prev) => ({ ...prev, hoursByDay: { ...prev.hoursByDay, [day]: value } }));
+    setSaved(false);
+  };
+
   const handleSave = () => {
     const next: DeliverySettings = {
       ...settings,
+      storeName: form.storeName.trim() || settings.storeName,
       pickupAddressLabel: form.pickupAddressLabel.trim(),
       pickupAddress: form.pickupAddress.trim(),
       pickupCep: normalizeCep(form.pickupCep),
@@ -80,6 +123,15 @@ export default function AdminDeliverySettingsPage() {
       minimumOrder: parseMoney(form.minimumOrder),
       deliveryAreaLabel: form.deliveryAreaLabel.trim(),
       whatsappNumber: whatsappDigits(form.whatsappNumber),
+      avgDeliveryMinutes: Math.max(0, Math.floor(Number(form.avgDeliveryMinutes) || 0)),
+      avgPickupMinutes: Math.max(0, Math.floor(Number(form.avgPickupMinutes) || 0)),
+      maxDistanceKm: parseMoney(form.maxDistanceKm),
+      maxOrderValue: parseMoney(form.maxOrderValue),
+      acceptScheduledOrders: form.acceptScheduledOrders,
+      deliveryEnabled: form.deliveryEnabled,
+      pickupEnabled: form.pickupEnabled,
+      scheduledEnabled: form.scheduledEnabled,
+      hoursByDay: form.hoursByDay,
     };
     const nextErrors = validateDeliverySettings(next);
     setErrors(nextErrors);
@@ -120,6 +172,150 @@ export default function AdminDeliverySettingsPage() {
           código, e ficam salvas neste navegador.
         </p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Geral</CardTitle>
+          <CardDescription>
+            Nome da loja, tempos médios, distância máxima e pedido máximo.
+            Zero significa não definido. Estes valores são informativos
+            no painel e ainda não mudam o comportamento do checkout.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="delivery-store-name">Nome da loja</Label>
+            <Input
+              id="delivery-store-name"
+              value={form.storeName}
+              onChange={(e) => setField("storeName", e.target.value)}
+            />
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="delivery-avg-delivery">Tempo médio de entrega (min)</Label>
+              <Input
+                id="delivery-avg-delivery"
+                type="number"
+                value={form.avgDeliveryMinutes}
+                onChange={(e) => setField("avgDeliveryMinutes", e.target.value)}
+                inputMode="numeric"
+                placeholder="0"
+              />
+              {fieldError(errors, "avgDeliveryMinutes")}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="delivery-avg-pickup">Tempo médio de retirada (min)</Label>
+              <Input
+                id="delivery-avg-pickup"
+                type="number"
+                value={form.avgPickupMinutes}
+                onChange={(e) => setField("avgPickupMinutes", e.target.value)}
+                inputMode="numeric"
+                placeholder="0"
+              />
+              {fieldError(errors, "avgPickupMinutes")}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="delivery-max-distance">Distância máxima (km)</Label>
+              <Input
+                id="delivery-max-distance"
+                value={form.maxDistanceKm}
+                onChange={(e) => setField("maxDistanceKm", e.target.value)}
+                inputMode="decimal"
+                placeholder="0"
+              />
+              {fieldError(errors, "maxDistanceKm")}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="delivery-max-order">Pedido máximo (R$)</Label>
+              <Input
+                id="delivery-max-order"
+                value={form.maxOrderValue}
+                onChange={(e) => setField("maxOrderValue", e.target.value)}
+                inputMode="decimal"
+                placeholder="0"
+              />
+              {fieldError(errors, "maxOrderValue")}
+            </div>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox checked={form.acceptScheduledOrders} onCheckedChange={(v) => setBoolField("acceptScheduledOrders", !!v)} />
+            <span className="text-sm">Aceitar pedidos agendados (o checkout já permite agendar em até 7 dias)</span>
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Opções de Entrega</CardTitle>
+          <CardDescription>
+            Modos de recebimento oferecidos. A entrega grátis a partir de um
+            valor continua configurada em "Funcionamento e entrega" abaixo.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox checked={form.deliveryEnabled} onCheckedChange={(v) => setBoolField("deliveryEnabled", !!v)} />
+            <span className="text-sm">Delivery (entrega em domicílio)</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox checked={form.pickupEnabled} onCheckedChange={(v) => setBoolField("pickupEnabled", !!v)} />
+            <span className="text-sm">Retirada no local</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox checked={form.scheduledEnabled} onCheckedChange={(v) => setBoolField("scheduledEnabled", !!v)} />
+            <span className="text-sm">Pedido agendado</span>
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Horário de Funcionamento</CardTitle>
+          <CardDescription>
+            Horário por dia da semana. Hoje a loja funciona 24 horas em
+            todos os dias; edite um dia para mudar só ele.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {WEEK_DAY_LABELS.map((day) => (
+              <div key={day.key} className="space-y-2">
+                <Label htmlFor={`delivery-hours-${day.key}`}>{day.label}</Label>
+                <Input
+                  id={`delivery-hours-${day.key}`}
+                  value={form.hoursByDay[day.key] || ""}
+                  onChange={(e) => setDayHours(day.key, e.target.value)}
+                  placeholder="24h"
+                />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Formas de Pagamento</CardTitle>
+          <CardDescription>
+            Dinheiro e cartão na maquininha funcionam no checkout do
+            delivery. O pagamento online depende do Mercado Pago, que é
+            configurado com a cliente e não mostra chaves aqui.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>Dinheiro (com troco) — habilitado no checkout do delivery.</p>
+          <p>Cartão na maquininha — habilitado no checkout do delivery.</p>
+          <p>
+            Online (Mercado Pago) — só status, sem campos de chave. Ver em{" "}
+            <Link to="/painel/admin/pagamentos/mercado-pago" className="underline">
+              Pagamentos / Mercado Pago
+            </Link>
+            .
+          </p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
