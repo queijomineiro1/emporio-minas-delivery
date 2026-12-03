@@ -1,7 +1,7 @@
 // Configuração do delivery (v1).
 // Os valores abaixo são os padrões de teste pedidos pelo Cristiano em
 // 30/11/2026. Eles podem ser alterados no painel do admin, na página
-// de Configurações do Delivery, sem editar código: os valores salvos
+// no menu Definições do painel, sem editar código: os valores salvos
 // no painel ficam no navegador (localStorage) e valem antes destes
 // padrões. Nada aqui é salvo no Supabase ainda.
 //
@@ -9,6 +9,13 @@
 // Os outros valores (horário, taxa, pedido mínimo e área) foram
 // definidos por ele só para os testes, e o número do WhatsApp é o
 // número pessoal dele, só para testes. Veja os comentários abaixo.
+
+/** Horário de um dia, estilo Google Meu Negócio: aberto/fechado + um intervalo. */
+export interface DayHours {
+  open: boolean;
+  openTime: string;
+  closeTime: string;
+}
 
 export type DeliveryMode = "entrega" | "retirada";
 
@@ -30,6 +37,52 @@ export interface DeliverySettings {
   whatsappNumber: string;
   whatsappNumberConfirmed: boolean;
   printerConfigured: boolean;
+  // ── Definições (menu Definições do painel), no modelo do painel
+  // lojista observado ao vivo em 03/12/2026. Os campos novos são
+  // informativos no painel até serem ligados ao checkout; 0 =
+  // não definido. Nada aqui é salvo no Supabase ainda.
+  storeFantasyName: string;
+  storeCnpj: string;
+  storeLegalName: string;
+  storeStateRegistration: string;
+  storeMunicipalRegistration: string;
+  storeSite: string;
+  storeEmail: string;
+  storePhone: string;
+  storeDescription: string;
+  storeActive: boolean;
+  onlinePaymentEnabled: boolean;
+  serviceFeePercent: number;
+  maxAcceptMinutes: number;
+  prepTimeMinutes: number;
+  deliveryRadiusKm: number;
+  discountPixPercent: number;
+  discountCardPercent: number;
+  discountCashPercent: number;
+  minCardValue: number;
+  maxCardValue: number;
+  minCashValue: number;
+  maxCashValue: number;
+  minPixValue: number;
+  maxPixValue: number;
+  minChangeValue: number;
+  maxChangeValue: number;
+  deliveryFeeMode: "fixed" | "per_km";
+  feePerKm: number;
+  freeDeliveryEnabled: boolean;
+  acceptWithoutStock: boolean;
+  addressStreet: string;
+  addressNumber: string;
+  addressComplement: string;
+  addressNeighborhood: string;
+  socialFacebookEnabled: boolean;
+  socialFacebookUrl: string;
+  socialInstagramEnabled: boolean;
+  socialInstagramUrl: string;
+  socialTwitterEnabled: boolean;
+  socialTwitterUrl: string;
+  socialExternalEnabled: boolean;
+  socialExternalUrl: string;
   // Definições do delivery, no modelo do painel lojista: valores
   // informativos do painel (0 = não definido). Não mudam o
   // comportamento do checkout até serem ligados a ele.
@@ -41,9 +94,10 @@ export interface DeliverySettings {
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
   scheduledEnabled: boolean;
-  // Horário por dia da semana ("24h" reflete o funcionamento 24h
-  // atual). Chaves: dom, seg, ter, qua, qui, sex, sab.
-  hoursByDay: Record<string, string>;
+  // Horário por dia da semana, estilo Google Meu Negócio: um
+  // intervalo por dia, sem turnos. Chaves: dom, seg, ter, qua,
+  // qui, sex, sab.
+  hoursByDay: Record<string, DayHours>;
 }
 
 export const DELIVERY_CONFIG: DeliverySettings = {
@@ -51,7 +105,7 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   storeName: "Empório Minas Delivery",
 
   // Endereço de retirada informado pelo Cristiano em 30/11/2026.
-  // Editável no painel do admin (Configurações do Delivery).
+  // Editável no painel do admin (menu Definições).
   pickupAddressLabel: "SQSW 300, Projeção 01, Setor Sudoeste, Brasília, DF",
   pickupAddress: "SQSW 300, Projeção 01, Setor Sudoeste, Brasília, DF, CEP 70673-020",
   pickupCep: "70673-020",
@@ -88,6 +142,56 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   whatsappNumber: "5561981605565",
   whatsappNumberConfirmed: false,
 
+  // Definições (menu Definições): identificação da loja. CNPJ,
+  // razão social e inscrições ficam vazios até a cliente informar;
+  // nada aqui é inventado. Site é o site da loja já conhecido.
+  storeFantasyName: "Empório Minas",
+  storeCnpj: "",
+  storeLegalName: "",
+  storeStateRegistration: "",
+  storeMunicipalRegistration: "",
+  storeSite: "https://emporiominas300.com.br/",
+  storeEmail: "",
+  storePhone: "",
+  storeDescription: "Queijos artesanais e iguarias de Minas Gerais.",
+  storeActive: true,
+  // Pagamento online desligado até o Mercado Pago ser conectado
+  // com a cliente; no painel da Pizzaria Master ele também aparece
+  // sem conta conectada.
+  onlinePaymentEnabled: false,
+  serviceFeePercent: 0,
+  maxAcceptMinutes: 0,
+  prepTimeMinutes: 0,
+  deliveryRadiusKm: 0,
+  discountPixPercent: 0,
+  discountCardPercent: 0,
+  discountCashPercent: 0,
+  minCardValue: 0,
+  maxCardValue: 0,
+  minCashValue: 0,
+  maxCashValue: 0,
+  minPixValue: 0,
+  maxPixValue: 0,
+  minChangeValue: 0,
+  maxChangeValue: 0,
+  deliveryFeeMode: "fixed",
+  feePerKm: 0,
+  freeDeliveryEnabled: true,
+  acceptWithoutStock: false,
+  // Endereço de retirada, estruturado (mesmo endereço já decidido).
+  addressStreet: "SQSW 300",
+  addressNumber: "Projeção 01",
+  addressComplement: "",
+  addressNeighborhood: "Setor Sudoeste",
+  socialFacebookEnabled: false,
+  socialFacebookUrl: "",
+  socialInstagramEnabled: false,
+  socialInstagramUrl: "",
+  socialTwitterEnabled: false,
+  socialTwitterUrl: "",
+  socialExternalEnabled: false,
+  socialExternalUrl: "",
+
   // TODO impressora: modelo e conexão (USB, rede ou Bluetooth) ainda
   // não foram informados. Nenhuma integração com impressora foi
   // implementada na v1. Quando o modelo for confirmado, a impressão
@@ -106,13 +210,13 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   pickupEnabled: true,
   scheduledEnabled: true,
   hoursByDay: {
-    dom: "24h",
-    seg: "24h",
-    ter: "24h",
-    qua: "24h",
-    qui: "24h",
-    sex: "24h",
-    sab: "24h",
+    dom: { open: true, openTime: "00:00", closeTime: "23:59" },
+    seg: { open: true, openTime: "00:00", closeTime: "23:59" },
+    ter: { open: true, openTime: "00:00", closeTime: "23:59" },
+    qua: { open: true, openTime: "00:00", closeTime: "23:59" },
+    qui: { open: true, openTime: "00:00", closeTime: "23:59" },
+    sex: { open: true, openTime: "00:00", closeTime: "23:59" },
+    sab: { open: true, openTime: "00:00", closeTime: "23:59" },
   },
 };
 
@@ -140,6 +244,37 @@ function asNumber(value: unknown, fallback: number): number {
 
 function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
+}
+
+/** URL ou endereço de site (com ou sem https://), sem espaços. */
+export function isUrlLike(value: string): boolean {
+  const v = value.trim();
+  return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v);
+}
+
+/** Só dígitos do CNPJ, até 14. */
+export function normalizeCnpj(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 14);
+}
+
+/** Endereço de retirada completo, montado dos campos estruturados. */
+export function composePickupAddress(s: DeliverySettings): string {
+  const head = [s.addressStreet, s.addressNumber].filter(Boolean).join(", ");
+  const headWithComplement = s.addressComplement
+    ? `${head} - ${s.addressComplement}`
+    : head;
+  const mid = [s.addressNeighborhood, `${s.pickupCity}/${s.pickupState}`]
+    .filter(Boolean)
+    .join(", ");
+  const tail = s.pickupCep ? `CEP ${s.pickupCep}` : "";
+  return [headWithComplement, mid, tail].filter(Boolean).join(", ");
+}
+
+/** Rótulo curto do endereço de retirada. */
+export function composePickupAddressLabel(s: DeliverySettings): string {
+  return [s.addressStreet, s.addressNeighborhood, `${s.pickupCity}, ${s.pickupState}`]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Normaliza um CEP para o formato 00000-000. Devolve "" se inválido. */
@@ -205,18 +340,106 @@ export function validateDeliverySettings(
       errors[field] = "Informe um valor válido, zero ou maior (zero = não definido).";
     }
   }
+  // Definições: identificação (tudo opcional, mas válido se preenchido).
+  if (settings.storeCnpj && normalizeCnpj(String(settings.storeCnpj)).length !== 14) {
+    errors.storeCnpj = "CNPJ inválido: use 14 dígitos.";
+  }
+  if (settings.storeEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(settings.storeEmail))) {
+    errors.storeEmail = "Informe um email válido.";
+  }
+  if (settings.storeSite && !isUrlLike(String(settings.storeSite))) {
+    errors.storeSite = "Informe uma URL válida, ex.: https://emporiominas300.com.br/";
+  }
+  for (const field of ["socialFacebookUrl", "socialInstagramUrl", "socialTwitterUrl", "socialExternalUrl"] as const) {
+    if (settings[field] && !isUrlLike(String(settings[field]))) {
+      errors[field] = "Informe uma URL válida, ex.: https://...";
+    }
+  }
+  // Definições: valores numéricos (0 = não definido / sem limite).
+  for (const field of [
+    "serviceFeePercent", "maxAcceptMinutes", "prepTimeMinutes", "deliveryRadiusKm",
+    "discountPixPercent", "discountCardPercent", "discountCashPercent",
+    "minCardValue", "maxCardValue", "minCashValue", "maxCashValue",
+    "minPixValue", "maxPixValue", "minChangeValue", "maxChangeValue", "feePerKm",
+  ] as const) {
+    const value = Number(settings[field]);
+    if (!Number.isFinite(value) || value < 0) {
+      errors[field] = "Informe um valor válido, zero ou maior (zero = não definido).";
+    }
+  }
+  // Mínimo não pode passar do máximo, quando os dois estão definidos.
+  const minMaxPairs: Array<[string, string, string]> = [
+    ["minCardValue", "maxCardValue", "cartão"],
+    ["minCashValue", "maxCashValue", "dinheiro"],
+    ["minPixValue", "maxPixValue", "Pix"],
+    ["minChangeValue", "maxChangeValue", "troco"],
+  ];
+  for (const [minF, maxF, label] of minMaxPairs) {
+    const min = Number((settings as any)[minF]);
+    const max = Number((settings as any)[maxF]);
+    if (min > 0 && max > 0 && min > max) {
+      errors[maxF] = `O valor máximo no ${label} precisa ser maior ou igual ao mínimo.`;
+    }
+  }
+  // Horário por dia: intervalo válido quando o dia está aberto.
+  const hours = (settings as any).hoursByDay;
+  if (hours && typeof hours === "object") {
+    for (const day of WEEK_DAYS) {
+      const h = hours[day];
+      if (!h) continue;
+      if (typeof h === "object" && h.open) {
+        if (!/^\d{2}:\d{2}$/.test(String(h.openTime || "")) || !/^\d{2}:\d{2}$/.test(String(h.closeTime || ""))) {
+          errors[`hours-${day}`] = "Informe abertura e fechamento no formato HH:MM.";
+        }
+      }
+    }
+  }
   return errors;
 }
 
 const WEEK_DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
 
-function mergeHoursByDay(value: unknown): Record<string, string> {
+function normalizeTime(value: string): string {
+  const m = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "00:00";
+  const h = Math.min(23, Number(m[1]));
+  const min = Math.min(59, Number(m[2]));
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+/** Um dia de horário, aceitando o formato novo (objeto) ou o antigo (texto "24h"). */
+function asDayHours(value: unknown, fallback: DayHours): DayHours {
+  const fb = { ...fallback };
+  if (typeof value === "string") {
+    const text = value.trim().toLowerCase();
+    if (text === "24h" || text === "24 horas") {
+      return { open: true, openTime: "00:00", closeTime: "23:59" };
+    }
+    if (text === "fechado" || text === "") {
+      return { open: false, openTime: "00:00", closeTime: "23:59" };
+    }
+    const m = text.match(/(\d{1,2}:\d{2})\s*(?:-|às|as)\s*(\d{1,2}:\d{2})/);
+    if (m) {
+      return { open: true, openTime: normalizeTime(m[1]), closeTime: normalizeTime(m[2]) };
+    }
+    return fb;
+  }
+  if (isRecord(value)) {
+    return {
+      open: asBoolean(value.open, fb.open),
+      openTime: normalizeTime(String(value.openTime ?? fb.openTime)),
+      closeTime: normalizeTime(String(value.closeTime ?? fb.closeTime)),
+    };
+  }
+  return fb;
+}
+
+function mergeHoursByDay(value: unknown): Record<string, DayHours> {
   const fallback = DEFAULT_DELIVERY_SETTINGS.hoursByDay;
   if (!isRecord(value)) return { ...fallback };
-  const merged: Record<string, string> = { ...fallback };
+  const merged: Record<string, DayHours> = { ...fallback };
   for (const day of WEEK_DAYS) {
-    const text = value[day];
-    if (typeof text === "string" && text.trim()) merged[day] = text.trim();
+    merged[day] = asDayHours(value[day], fallback[day]);
   }
   return merged;
 }
@@ -275,6 +498,49 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     deliveryEnabled: asBoolean(partial.deliveryEnabled, DEFAULT_DELIVERY_SETTINGS.deliveryEnabled),
     pickupEnabled: asBoolean(partial.pickupEnabled, DEFAULT_DELIVERY_SETTINGS.pickupEnabled),
     scheduledEnabled: asBoolean(partial.scheduledEnabled, DEFAULT_DELIVERY_SETTINGS.scheduledEnabled),
+    // Definições (menu Definições do painel).
+    storeFantasyName: asText(partial.storeFantasyName, DEFAULT_DELIVERY_SETTINGS.storeFantasyName),
+    storeCnpj: normalizeCnpj(String(partial.storeCnpj ?? "")),
+    storeLegalName: asText(partial.storeLegalName, DEFAULT_DELIVERY_SETTINGS.storeLegalName),
+    storeStateRegistration: asText(partial.storeStateRegistration, DEFAULT_DELIVERY_SETTINGS.storeStateRegistration),
+    storeMunicipalRegistration: asText(partial.storeMunicipalRegistration, DEFAULT_DELIVERY_SETTINGS.storeMunicipalRegistration),
+    storeSite: asText(partial.storeSite, DEFAULT_DELIVERY_SETTINGS.storeSite),
+    storeEmail: asText(partial.storeEmail, DEFAULT_DELIVERY_SETTINGS.storeEmail),
+    storePhone: asText(partial.storePhone, DEFAULT_DELIVERY_SETTINGS.storePhone),
+    storeDescription: asText(partial.storeDescription, DEFAULT_DELIVERY_SETTINGS.storeDescription),
+    storeActive: asBoolean(partial.storeActive, DEFAULT_DELIVERY_SETTINGS.storeActive),
+    onlinePaymentEnabled: asBoolean(partial.onlinePaymentEnabled, DEFAULT_DELIVERY_SETTINGS.onlinePaymentEnabled),
+    serviceFeePercent: asNumber(partial.serviceFeePercent, DEFAULT_DELIVERY_SETTINGS.serviceFeePercent),
+    maxAcceptMinutes: asNumber(partial.maxAcceptMinutes, DEFAULT_DELIVERY_SETTINGS.maxAcceptMinutes),
+    prepTimeMinutes: asNumber(partial.prepTimeMinutes, DEFAULT_DELIVERY_SETTINGS.prepTimeMinutes),
+    deliveryRadiusKm: asNumber(partial.deliveryRadiusKm, DEFAULT_DELIVERY_SETTINGS.deliveryRadiusKm),
+    discountPixPercent: asNumber(partial.discountPixPercent, DEFAULT_DELIVERY_SETTINGS.discountPixPercent),
+    discountCardPercent: asNumber(partial.discountCardPercent, DEFAULT_DELIVERY_SETTINGS.discountCardPercent),
+    discountCashPercent: asNumber(partial.discountCashPercent, DEFAULT_DELIVERY_SETTINGS.discountCashPercent),
+    minCardValue: asNumber(partial.minCardValue, DEFAULT_DELIVERY_SETTINGS.minCardValue),
+    maxCardValue: asNumber(partial.maxCardValue, DEFAULT_DELIVERY_SETTINGS.maxCardValue),
+    minCashValue: asNumber(partial.minCashValue, DEFAULT_DELIVERY_SETTINGS.minCashValue),
+    maxCashValue: asNumber(partial.maxCashValue, DEFAULT_DELIVERY_SETTINGS.maxCashValue),
+    minPixValue: asNumber(partial.minPixValue, DEFAULT_DELIVERY_SETTINGS.minPixValue),
+    maxPixValue: asNumber(partial.maxPixValue, DEFAULT_DELIVERY_SETTINGS.maxPixValue),
+    minChangeValue: asNumber(partial.minChangeValue, DEFAULT_DELIVERY_SETTINGS.minChangeValue),
+    maxChangeValue: asNumber(partial.maxChangeValue, DEFAULT_DELIVERY_SETTINGS.maxChangeValue),
+    deliveryFeeMode: partial.deliveryFeeMode === "per_km" ? "per_km" : "fixed",
+    feePerKm: asNumber(partial.feePerKm, DEFAULT_DELIVERY_SETTINGS.feePerKm),
+    freeDeliveryEnabled: asBoolean(partial.freeDeliveryEnabled, DEFAULT_DELIVERY_SETTINGS.freeDeliveryEnabled),
+    acceptWithoutStock: asBoolean(partial.acceptWithoutStock, DEFAULT_DELIVERY_SETTINGS.acceptWithoutStock),
+    addressStreet: asText(partial.addressStreet, DEFAULT_DELIVERY_SETTINGS.addressStreet),
+    addressNumber: asText(partial.addressNumber, DEFAULT_DELIVERY_SETTINGS.addressNumber),
+    addressComplement: asText(partial.addressComplement, DEFAULT_DELIVERY_SETTINGS.addressComplement),
+    addressNeighborhood: asText(partial.addressNeighborhood, DEFAULT_DELIVERY_SETTINGS.addressNeighborhood),
+    socialFacebookEnabled: asBoolean(partial.socialFacebookEnabled, DEFAULT_DELIVERY_SETTINGS.socialFacebookEnabled),
+    socialFacebookUrl: asText(partial.socialFacebookUrl, DEFAULT_DELIVERY_SETTINGS.socialFacebookUrl),
+    socialInstagramEnabled: asBoolean(partial.socialInstagramEnabled, DEFAULT_DELIVERY_SETTINGS.socialInstagramEnabled),
+    socialInstagramUrl: asText(partial.socialInstagramUrl, DEFAULT_DELIVERY_SETTINGS.socialInstagramUrl),
+    socialTwitterEnabled: asBoolean(partial.socialTwitterEnabled, DEFAULT_DELIVERY_SETTINGS.socialTwitterEnabled),
+    socialTwitterUrl: asText(partial.socialTwitterUrl, DEFAULT_DELIVERY_SETTINGS.socialTwitterUrl),
+    socialExternalEnabled: asBoolean(partial.socialExternalEnabled, DEFAULT_DELIVERY_SETTINGS.socialExternalEnabled),
+    socialExternalUrl: asText(partial.socialExternalUrl, DEFAULT_DELIVERY_SETTINGS.socialExternalUrl),
     hoursByDay: mergeHoursByDay(partial.hoursByDay),
   };
 }

@@ -29,41 +29,50 @@ export interface DeliveryAddress {
 }
 
 /**
- * Status do pedido no dia a dia do delivery, no modelo do painel
- * lojista observado: Novos, Aguardando, Em Preparo, Em Rota,
- * Aguardando Retirada, Pronto, Finalizado, Cancelado e Excluído.
- * "Pronto" é o status da retirada pronta; "Finalizado" é o pedido
- * concluído (entregue ou retirado). Pedidos salvos com os status
- * antigos ("Saiu para entrega", "Entregue") são migrados na leitura
- * para "Em Rota" e "Finalizado".
+ * Fluxo de status do pedido, EXATO do painel lojista observado ao
+ * vivo em 03/12/2026 (seta na coluna STATUS): Aceito, Preparando,
+ * Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue & Pago,
+ * mais Cancelado e Excluído. "Entregue & Pendente" e "Entregue &
+ * Pago" aparecem na lista só como "Entregue". "Pronto" é o pedido
+ * pronto para sair ou para retirada. Pedidos salvos com os status
+ * antigos ("Novo", "Aguardando", "Em preparo", "Em Rota",
+ * "Aguardando retirada", "Finalizado") são migrados na leitura
+ * para o fluxo atual.
  */
 export type DeliveryOrderStatus =
-  | "Novo"
-  | "Aguardando"
-  | "Em preparo"
-  | "Em Rota"
-  | "Aguardando retirada"
+  | "Aceito"
+  | "Preparando"
   | "Pronto"
-  | "Finalizado"
+  | "Saiu P/ Entrega"
+  | "Entregue"
+  | "Entregue & Pendente"
+  | "Entregue & Pago"
   | "Cancelado"
   | "Excluído";
 
 export const DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
-  "Novo",
-  "Aguardando",
-  "Em preparo",
-  "Em Rota",
-  "Aguardando retirada",
+  "Aceito",
+  "Preparando",
   "Pronto",
-  "Finalizado",
+  "Saiu P/ Entrega",
+  "Entregue",
+  "Entregue & Pendente",
+  "Entregue & Pago",
   "Cancelado",
   "Excluído",
 ];
 
 /** Status antigos, migrados na leitura para os status atuais. */
 const LEGACY_STATUS_MAP: Record<string, DeliveryOrderStatus> = {
-  "Saiu para entrega": "Em Rota",
-  Entregue: "Finalizado",
+  Novo: "Aceito",
+  Aguardando: "Aceito",
+  "Em preparo": "Preparando",
+  "Em Rota": "Saiu P/ Entrega",
+  "Aguardando retirada": "Pronto",
+  Pronto: "Pronto",
+  Finalizado: "Entregue & Pago",
+  "Saiu para entrega": "Saiu P/ Entrega",
+  Entregue: "Entregue & Pago",
 };
 
 export function normalizeDeliveryOrderStatus(status: unknown): DeliveryOrderStatus {
@@ -76,13 +85,13 @@ export function normalizeDeliveryOrderStatus(status: unknown): DeliveryOrderStat
   ) {
     return status as DeliveryOrderStatus;
   }
-  return "Novo";
+  return "Aceito";
 }
 
 export interface DeliveryOrder {
   code: string;
-  // Status inicial do pedido no delivery, igual ao status "Novo"
-  // do fluxo testado na Pizzaria Master. O status pode avançar no
+  // Status inicial do pedido no delivery, igual ao primeiro status
+  // do fluxo do painel lojista ("Aceito"). O status pode avançar no
   // painel do admin; a mudança fica salva neste navegador.
   status: DeliveryOrderStatus;
   /** Código do cupom usado, quando houver (só exibição no painel). */

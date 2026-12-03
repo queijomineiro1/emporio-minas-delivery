@@ -1,0 +1,901 @@
+// Definições — menu Definições do painel do delivery.
+//
+// Estrutura replicada do painel lojista observado ao vivo em
+// 03/12/2026, com as ressalvas pedidas pelo Cristiano: abas Geral,
+// Endereço, Opções de Entrega, Horário de Funcionamento (estilo
+// Google Meu Negócio: um intervalo por dia, sem turnos), Redes
+// Sociais e Formas de Pagamento (só Mercado Pago, como status).
+// NÃO existem aqui: Template, Imagens, Notificações, Totem,
+// Segurança, APIs, SEO nem Lojas Filiais.
+//
+// Tudo é salvo neste navegador (localStorage, mesma chave das
+// configurações do delivery) e, por enquanto, é painel-only: os
+// valores novos ainda não mudam o comportamento do checkout —
+// exceto os que o checkout já lia (taxa, frete grátis, pedido
+// mínimo, WhatsApp e endereço de retirada). A rota antiga
+// /painel/admin/entregas/delivery redireciona para cá.
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/hooks/use-toast";
+import { useDelivery } from "@/contexts/DeliveryContext";
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  composePickupAddress,
+  composePickupAddressLabel,
+  normalizeCep,
+  normalizeCnpj,
+  validateDeliverySettings,
+  whatsappDigits,
+  type DayHours,
+  type DeliverySettings,
+} from "@/config/delivery";
+import { maskCep } from "@/lib/masks";
+import AdminMercadoPagoPage from "./AdminMercadoPagoPage";
+
+const WEEK_DAY_LABELS: Array<{ key: string; label: string }> = [
+  { key: "seg", label: "Segunda-feira" },
+  { key: "ter", label: "Terça-feira" },
+  { key: "qua", label: "Quarta-feira" },
+  { key: "qui", label: "Quinta-feira" },
+  { key: "sex", label: "Sexta-feira" },
+  { key: "sab", label: "Sábado" },
+  { key: "dom", label: "Domingo" },
+];
+
+type FormState = {
+  storeName: string;
+  storeFantasyName: string;
+  storeCnpj: string;
+  storeLegalName: string;
+  storeStateRegistration: string;
+  storeMunicipalRegistration: string;
+  storeSite: string;
+  storeEmail: string;
+  storePhone: string;
+  storeDescription: string;
+  storeActive: boolean;
+  onlinePaymentEnabled: boolean;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  acceptScheduledOrders: boolean;
+  serviceFeePercent: string;
+  maxAcceptMinutes: string;
+  prepTimeMinutes: string;
+  avgDeliveryMinutes: string;
+  avgPickupMinutes: string;
+  maxDistanceKm: string;
+  deliveryRadiusKm: string;
+  maxOrderValue: string;
+  minimumOrder: string;
+  discountPixPercent: string;
+  discountCardPercent: string;
+  discountCashPercent: string;
+  minCardValue: string;
+  maxCardValue: string;
+  minCashValue: string;
+  maxCashValue: string;
+  minPixValue: string;
+  maxPixValue: string;
+  minChangeValue: string;
+  maxChangeValue: string;
+  deliveryFee: string;
+  deliveryFeeMode: "fixed" | "per_km";
+  feePerKm: string;
+  freeDeliveryEnabled: boolean;
+  freeDeliveryThreshold: string;
+  acceptWithoutStock: boolean;
+  deliveryAreaLabel: string;
+  openingHoursLabel: string;
+  hoursByDay: Record<string, DayHours>;
+  addressStreet: string;
+  addressNumber: string;
+  addressComplement: string;
+  addressNeighborhood: string;
+  pickupCep: string;
+  pickupCity: string;
+  pickupState: string;
+  whatsappNumber: string;
+  socialFacebookEnabled: boolean;
+  socialFacebookUrl: string;
+  socialInstagramEnabled: boolean;
+  socialInstagramUrl: string;
+  socialTwitterEnabled: boolean;
+  socialTwitterUrl: string;
+  socialExternalEnabled: boolean;
+  socialExternalUrl: string;
+};
+
+function money(v: number): string {
+  return String(v).replace(".", ",");
+}
+
+function toForm(s: DeliverySettings): FormState {
+  return {
+    storeName: s.storeName,
+    storeFantasyName: s.storeFantasyName,
+    storeCnpj: s.storeCnpj,
+    storeLegalName: s.storeLegalName,
+    storeStateRegistration: s.storeStateRegistration,
+    storeMunicipalRegistration: s.storeMunicipalRegistration,
+    storeSite: s.storeSite,
+    storeEmail: s.storeEmail,
+    storePhone: s.storePhone,
+    storeDescription: s.storeDescription,
+    storeActive: s.storeActive,
+    onlinePaymentEnabled: s.onlinePaymentEnabled,
+    deliveryEnabled: s.deliveryEnabled,
+    pickupEnabled: s.pickupEnabled,
+    acceptScheduledOrders: s.acceptScheduledOrders,
+    serviceFeePercent: money(s.serviceFeePercent),
+    maxAcceptMinutes: String(s.maxAcceptMinutes),
+    prepTimeMinutes: String(s.prepTimeMinutes),
+    avgDeliveryMinutes: String(s.avgDeliveryMinutes),
+    avgPickupMinutes: String(s.avgPickupMinutes),
+    maxDistanceKm: money(s.maxDistanceKm),
+    deliveryRadiusKm: money(s.deliveryRadiusKm),
+    maxOrderValue: money(s.maxOrderValue),
+    minimumOrder: money(s.minimumOrder),
+    discountPixPercent: money(s.discountPixPercent),
+    discountCardPercent: money(s.discountCardPercent),
+    discountCashPercent: money(s.discountCashPercent),
+    minCardValue: money(s.minCardValue),
+    maxCardValue: money(s.maxCardValue),
+    minCashValue: money(s.minCashValue),
+    maxCashValue: money(s.maxCashValue),
+    minPixValue: money(s.minPixValue),
+    maxPixValue: money(s.maxPixValue),
+    minChangeValue: money(s.minChangeValue),
+    maxChangeValue: money(s.maxChangeValue),
+    deliveryFee: money(s.deliveryFee),
+    deliveryFeeMode: s.deliveryFeeMode,
+    feePerKm: money(s.feePerKm),
+    freeDeliveryEnabled: s.freeDeliveryEnabled,
+    freeDeliveryThreshold: money(s.freeDeliveryThreshold),
+    acceptWithoutStock: s.acceptWithoutStock,
+    deliveryAreaLabel: s.deliveryAreaLabel,
+    openingHoursLabel: s.openingHoursLabel,
+    hoursByDay: { ...s.hoursByDay },
+    addressStreet: s.addressStreet,
+    addressNumber: s.addressNumber,
+    addressComplement: s.addressComplement,
+    addressNeighborhood: s.addressNeighborhood,
+    pickupCep: s.pickupCep,
+    pickupCity: s.pickupCity,
+    pickupState: s.pickupState,
+    whatsappNumber: s.whatsappNumber,
+    socialFacebookEnabled: s.socialFacebookEnabled,
+    socialFacebookUrl: s.socialFacebookUrl,
+    socialInstagramEnabled: s.socialInstagramEnabled,
+    socialInstagramUrl: s.socialInstagramUrl,
+    socialTwitterEnabled: s.socialTwitterEnabled,
+    socialTwitterUrl: s.socialTwitterUrl,
+    socialExternalEnabled: s.socialExternalEnabled,
+    socialExternalUrl: s.socialExternalUrl,
+  };
+}
+
+function parseMoney(value: string): number {
+  const parsed = Number(value.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function parseIntField(value: string): number {
+  const parsed = Math.floor(Number(value));
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function fieldError(errors: Record<string, string>, field: string) {
+  return errors[field] ? <p className="text-xs text-destructive mt-1">{errors[field]}</p> : null;
+}
+
+export default function AdminDefinitionsPage() {
+  const { toast } = useToast();
+  const { settings, updateSettings, resetSettings } = useDelivery();
+  const [form, setForm] = useState<FormState>(() => toForm(settings));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+
+  const setField = (field: keyof FormState, value: string) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setSaved(false);
+  };
+
+  const setBoolField = (field: keyof FormState, value: boolean) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setSaved(false);
+  };
+
+  const setDayHours = (day: string, patch: Partial<DayHours>) => {
+    setForm((prev) => ({
+      ...prev,
+      hoursByDay: { ...prev.hoursByDay, [day]: { ...prev.hoursByDay[day], ...patch } },
+    }));
+    setSaved(false);
+  };
+
+  const handleSave = () => {
+    const base: DeliverySettings = {
+      ...settings,
+      storeName: form.storeName.trim() || settings.storeName,
+      storeFantasyName: form.storeFantasyName.trim(),
+      storeCnpj: normalizeCnpj(form.storeCnpj),
+      storeLegalName: form.storeLegalName.trim(),
+      storeStateRegistration: form.storeStateRegistration.trim(),
+      storeMunicipalRegistration: form.storeMunicipalRegistration.trim(),
+      storeSite: form.storeSite.trim(),
+      storeEmail: form.storeEmail.trim(),
+      storePhone: form.storePhone.trim(),
+      storeDescription: form.storeDescription.trim(),
+      storeActive: form.storeActive,
+      onlinePaymentEnabled: form.onlinePaymentEnabled,
+      deliveryEnabled: form.deliveryEnabled,
+      pickupEnabled: form.pickupEnabled,
+      acceptScheduledOrders: form.acceptScheduledOrders,
+      serviceFeePercent: parseMoney(form.serviceFeePercent),
+      maxAcceptMinutes: parseIntField(form.maxAcceptMinutes),
+      prepTimeMinutes: parseIntField(form.prepTimeMinutes),
+      avgDeliveryMinutes: parseIntField(form.avgDeliveryMinutes),
+      avgPickupMinutes: parseIntField(form.avgPickupMinutes),
+      maxDistanceKm: parseMoney(form.maxDistanceKm),
+      deliveryRadiusKm: parseMoney(form.deliveryRadiusKm),
+      maxOrderValue: parseMoney(form.maxOrderValue),
+      minimumOrder: parseMoney(form.minimumOrder),
+      discountPixPercent: parseMoney(form.discountPixPercent),
+      discountCardPercent: parseMoney(form.discountCardPercent),
+      discountCashPercent: parseMoney(form.discountCashPercent),
+      minCardValue: parseMoney(form.minCardValue),
+      maxCardValue: parseMoney(form.maxCardValue),
+      minCashValue: parseMoney(form.minCashValue),
+      maxCashValue: parseMoney(form.maxCashValue),
+      minPixValue: parseMoney(form.minPixValue),
+      maxPixValue: parseMoney(form.maxPixValue),
+      minChangeValue: parseMoney(form.minChangeValue),
+      maxChangeValue: parseMoney(form.maxChangeValue),
+      deliveryFee: parseMoney(form.deliveryFee),
+      deliveryFeeMode: form.deliveryFeeMode,
+      feePerKm: parseMoney(form.feePerKm),
+      freeDeliveryEnabled: form.freeDeliveryEnabled,
+      freeDeliveryThreshold: parseMoney(form.freeDeliveryThreshold),
+      acceptWithoutStock: form.acceptWithoutStock,
+      deliveryAreaLabel: form.deliveryAreaLabel.trim(),
+      openingHoursLabel: form.openingHoursLabel.trim(),
+      hoursByDay: form.hoursByDay,
+      addressStreet: form.addressStreet.trim(),
+      addressNumber: form.addressNumber.trim(),
+      addressComplement: form.addressComplement.trim(),
+      addressNeighborhood: form.addressNeighborhood.trim(),
+      pickupCep: normalizeCep(form.pickupCep),
+      pickupCity: form.pickupCity.trim(),
+      pickupState: form.pickupState.trim().toUpperCase(),
+      whatsappNumber: whatsappDigits(form.whatsappNumber),
+      socialFacebookEnabled: form.socialFacebookEnabled,
+      socialFacebookUrl: form.socialFacebookUrl.trim(),
+      socialInstagramEnabled: form.socialInstagramEnabled,
+      socialInstagramUrl: form.socialInstagramUrl.trim(),
+      socialTwitterEnabled: form.socialTwitterEnabled,
+      socialTwitterUrl: form.socialTwitterUrl.trim(),
+      socialExternalEnabled: form.socialExternalEnabled,
+      socialExternalUrl: form.socialExternalUrl.trim(),
+    };
+    // O endereço de retirada exibido na loja é montado dos campos
+    // estruturados da aba Endereço.
+    const next: DeliverySettings = {
+      ...base,
+      pickupAddress: composePickupAddress(base),
+      pickupAddressLabel: composePickupAddressLabel(base),
+    };
+    const nextErrors = validateDeliverySettings(next);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      toast({
+        title: "Confira os campos",
+        description: "Alguns campos das definições precisam ser corrigidos.",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateSettings(next);
+    setSaved(true);
+    toast({
+      title: "Definições salvas!",
+      description: "As alterações ficam salvas neste navegador.",
+    });
+  };
+
+  const handleRestoreDefaults = () => {
+    resetSettings();
+    setForm(toForm(DEFAULT_DELIVERY_SETTINGS));
+    setErrors({});
+    setSaved(true);
+    toast({
+      title: "Padrões restaurados",
+      description: "As definições voltaram aos valores padrão do código.",
+    });
+  };
+
+  const switchRow = (
+    label: string,
+    hint: string,
+    field: keyof FormState,
+    extra?: React.ReactNode
+  ) => (
+    <div className="flex items-start justify-between gap-3 py-1">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+        {extra}
+      </div>
+      <Switch
+        checked={Boolean(form[field])}
+        onCheckedChange={(v) => setBoolField(field, v)}
+      />
+    </div>
+  );
+
+  const socialRow = (
+    label: string,
+    enabledField: keyof FormState,
+    urlField: keyof FormState,
+    placeholder: string
+  ) => (
+    <div className="space-y-2 border-b pb-4 last:border-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium">{label}</p>
+        <Switch
+          checked={Boolean(form[enabledField])}
+          onCheckedChange={(v) => setBoolField(enabledField, v)}
+        />
+      </div>
+      {Boolean(form[enabledField]) && (
+        <div className="space-y-2">
+          <Label htmlFor={`social-${String(urlField)}`}>URL do {label}</Label>
+          <Input
+            id={`social-${String(urlField)}`}
+            value={String(form[urlField])}
+            onChange={(e) => setField(urlField, e.target.value)}
+            placeholder={placeholder}
+          />
+          {fieldError(errors, String(urlField))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-serif font-bold">Definições</h2>
+        <p className="text-sm text-muted-foreground">
+          Configurações da loja e do delivery, no modelo do painel
+          lojista. Salvo neste navegador; os valores novos ainda não
+          mudam o checkout (só taxa, frete grátis, pedido mínimo,
+          WhatsApp e endereço de retirada já são lidos pela loja).
+        </p>
+      </div>
+
+      <Tabs defaultValue="geral" className="space-y-4">
+        <TabsList className="flex-wrap h-auto p-1">
+          <TabsTrigger value="geral">Geral</TabsTrigger>
+          <TabsTrigger value="endereco">Endereço</TabsTrigger>
+          <TabsTrigger value="entrega">Opções de Entrega</TabsTrigger>
+          <TabsTrigger value="horario">Horário de Funcionamento</TabsTrigger>
+          <TabsTrigger value="redes">Redes Sociais</TabsTrigger>
+          <TabsTrigger value="pagamento">Formas de Pagamento</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="geral" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Identificação da loja</CardTitle>
+              <CardDescription>
+                CNPJ, razão social e inscrições ficam vazios até a cliente
+                informar; nada aqui é inventado.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-store-name">Nome da Loja</Label>
+                  <Input id="def-store-name" value={form.storeName} onChange={(e) => setField("storeName", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-fantasy-name">Nome Fantasia</Label>
+                  <Input id="def-fantasy-name" value={form.storeFantasyName} onChange={(e) => setField("storeFantasyName", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-cnpj">CNPJ</Label>
+                  <Input id="def-cnpj" value={form.storeCnpj} onChange={(e) => setField("storeCnpj", e.target.value)} placeholder="00.000.000/0001-00" inputMode="numeric" />
+                  {fieldError(errors, "storeCnpj")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-legal-name">Razão Social</Label>
+                  <Input id="def-legal-name" value={form.storeLegalName} onChange={(e) => setField("storeLegalName", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-ie">Inscrição Estadual</Label>
+                  <Input id="def-ie" value={form.storeStateRegistration} onChange={(e) => setField("storeStateRegistration", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-im">Inscrição Municipal</Label>
+                  <Input id="def-im" value={form.storeMunicipalRegistration} onChange={(e) => setField("storeMunicipalRegistration", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-site">Site</Label>
+                  <Input id="def-site" value={form.storeSite} onChange={(e) => setField("storeSite", e.target.value)} placeholder="https://..." />
+                  {fieldError(errors, "storeSite")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-email">Email</Label>
+                  <Input id="def-email" type="email" value={form.storeEmail} onChange={(e) => setField("storeEmail", e.target.value)} placeholder="loja@exemplo.com.br" />
+                  {fieldError(errors, "storeEmail")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-phone">Telefone</Label>
+                  <Input id="def-phone" value={form.storePhone} onChange={(e) => setField("storePhone", e.target.value)} placeholder="(61) 3333-3333" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-whatsapp">WhatsApp</Label>
+                  <Input id="def-whatsapp" value={form.whatsappNumber} onChange={(e) => setField("whatsappNumber", e.target.value)} inputMode="tel" placeholder="5561981605565" />
+                  {fieldError(errors, "whatsappNumber")}
+                  <p className="text-xs text-muted-foreground">
+                    Número que recebe o texto do pedido. O número atual é o
+                    de teste do Cristiano; troque pelo número da loja antes
+                    de o delivery ir ao ar.
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="def-description">Descrição</Label>
+                <Textarea id="def-description" value={form.storeDescription} onChange={(e) => setField("storeDescription", e.target.value)} rows={3} />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Funcionamento</CardTitle>
+              <CardDescription>
+                O que a loja oferece. O pagamento online só funciona depois
+                que o Mercado Pago for conectado com a cliente (aba Formas
+                de Pagamento).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 divide-y">
+              {switchRow("Loja ativa", "A loja aparece aberta para pedidos.", "storeActive")}
+              {switchRow("Entrega", "Entrega em domicílio (delivery).", "deliveryEnabled")}
+              {switchRow("Retirada", "Retirada no local.", "pickupEnabled")}
+              {switchRow("Aceita agendamento", "O cliente pode agendar o pedido em até 7 dias.", "acceptScheduledOrders")}
+              {switchRow("Pagamento online", "Pagamento online no checkout (Mercado Pago). Desligado até a conexão.", "onlinePaymentEnabled")}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Valores e tempos</CardTitle>
+              <CardDescription>
+                Zero significa não definido. Estes valores são informativos
+                no painel e ainda não mudam o comportamento do checkout,
+                exceto o pedido mínimo, que o checkout já verifica.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-service-fee">Taxa de serviço (%)</Label>
+                  <Input id="def-service-fee" value={form.serviceFeePercent} onChange={(e) => setField("serviceFeePercent", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "serviceFeePercent")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-accept">Tempo máx. de aceitação (min)</Label>
+                  <Input id="def-max-accept" type="number" value={form.maxAcceptMinutes} onChange={(e) => setField("maxAcceptMinutes", e.target.value)} inputMode="numeric" placeholder="0" />
+                  {fieldError(errors, "maxAcceptMinutes")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-prep-time">Tempo de preparo (min)</Label>
+                  <Input id="def-prep-time" type="number" value={form.prepTimeMinutes} onChange={(e) => setField("prepTimeMinutes", e.target.value)} inputMode="numeric" placeholder="0" />
+                  {fieldError(errors, "prepTimeMinutes")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-avg-delivery">Tempo médio de entrega (min)</Label>
+                  <Input id="def-avg-delivery" type="number" value={form.avgDeliveryMinutes} onChange={(e) => setField("avgDeliveryMinutes", e.target.value)} inputMode="numeric" placeholder="0" />
+                  {fieldError(errors, "avgDeliveryMinutes")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-avg-pickup">Tempo médio de retirada (min)</Label>
+                  <Input id="def-avg-pickup" type="number" value={form.avgPickupMinutes} onChange={(e) => setField("avgPickupMinutes", e.target.value)} inputMode="numeric" placeholder="0" />
+                  {fieldError(errors, "avgPickupMinutes")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-distance">Distância máxima (km)</Label>
+                  <Input id="def-max-distance" value={form.maxDistanceKm} onChange={(e) => setField("maxDistanceKm", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxDistanceKm")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-radius">Raio de entrega (km)</Label>
+                  <Input id="def-radius" value={form.deliveryRadiusKm} onChange={(e) => setField("deliveryRadiusKm", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "deliveryRadiusKm")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-min-order">Pedido mínimo (R$)</Label>
+                  <Input id="def-min-order" value={form.minimumOrder} onChange={(e) => setField("minimumOrder", e.target.value)} inputMode="decimal" placeholder="20,00" />
+                  {fieldError(errors, "minimumOrder")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-order">Pedido máximo (R$)</Label>
+                  <Input id="def-max-order" value={form.maxOrderValue} onChange={(e) => setField("maxOrderValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxOrderValue")}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Descontos e limites por forma de pagamento</CardTitle>
+              <CardDescription>
+                Desconto por forma e valores mínimo/máximo do pedido por
+                forma. Zero significa sem desconto ou sem limite. Ainda não
+                aplicados no checkout; o desconto por cupom continua na
+                tela de Cupons. Sem comissão de plataforma aqui: o delivery
+                é próprio da loja.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-disc-pix">Desconto Pix (%)</Label>
+                  <Input id="def-disc-pix" value={form.discountPixPercent} onChange={(e) => setField("discountPixPercent", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "discountPixPercent")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-disc-card">Desconto Cartão (%)</Label>
+                  <Input id="def-disc-card" value={form.discountCardPercent} onChange={(e) => setField("discountCardPercent", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "discountCardPercent")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-disc-cash">Desconto Dinheiro (%)</Label>
+                  <Input id="def-disc-cash" value={form.discountCashPercent} onChange={(e) => setField("discountCashPercent", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "discountCashPercent")}
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-min-card">Cartão — valor mínimo (R$)</Label>
+                  <Input id="def-min-card" value={form.minCardValue} onChange={(e) => setField("minCardValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "minCardValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-card">Cartão — valor máximo (R$)</Label>
+                  <Input id="def-max-card" value={form.maxCardValue} onChange={(e) => setField("maxCardValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxCardValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-min-cash">Dinheiro — valor mínimo (R$)</Label>
+                  <Input id="def-min-cash" value={form.minCashValue} onChange={(e) => setField("minCashValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "minCashValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-cash">Dinheiro — valor máximo (R$)</Label>
+                  <Input id="def-max-cash" value={form.maxCashValue} onChange={(e) => setField("maxCashValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxCashValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-min-pix">Pix — valor mínimo (R$)</Label>
+                  <Input id="def-min-pix" value={form.minPixValue} onChange={(e) => setField("minPixValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "minPixValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-pix">Pix — valor máximo (R$)</Label>
+                  <Input id="def-max-pix" value={form.maxPixValue} onChange={(e) => setField("maxPixValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxPixValue")}
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-min-change">Troco — valor mínimo (R$)</Label>
+                  <Input id="def-min-change" value={form.minChangeValue} onChange={(e) => setField("minChangeValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "minChangeValue")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-max-change">Troco — valor máximo (R$)</Label>
+                  <Input id="def-max-change" value={form.maxChangeValue} onChange={(e) => setField("maxChangeValue", e.target.value)} inputMode="decimal" placeholder="0" />
+                  {fieldError(errors, "maxChangeValue")}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="endereco" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Endereço da loja</CardTitle>
+              <CardDescription>
+                Endereço de retirada mostrado ao cliente. Sem mapa e sem
+                "usar minha localização".
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-cep">CEP</Label>
+                  <Input id="def-cep" value={form.pickupCep} onChange={(e) => setField("pickupCep", maskCep(e.target.value))} placeholder="70673-020" inputMode="numeric" />
+                  {fieldError(errors, "pickupCep")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-city">Cidade</Label>
+                  <Input id="def-city" value={form.pickupCity} onChange={(e) => setField("pickupCity", e.target.value)} />
+                  {fieldError(errors, "pickupCity")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-state">Estado</Label>
+                  <Input id="def-state" value={form.pickupState} onChange={(e) => setField("pickupState", e.target.value)} placeholder="DF" maxLength={2} />
+                  {fieldError(errors, "pickupState")}
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-neighborhood">Bairro</Label>
+                  <Input id="def-neighborhood" value={form.addressNeighborhood} onChange={(e) => setField("addressNeighborhood", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-street">Rua</Label>
+                  <Input id="def-street" value={form.addressStreet} onChange={(e) => setField("addressStreet", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-number">Número</Label>
+                  <Input id="def-number" value={form.addressNumber} onChange={(e) => setField("addressNumber", e.target.value)} placeholder="Projeção 01" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-complement">Complemento</Label>
+                  <Input id="def-complement" value={form.addressComplement} onChange={(e) => setField("addressComplement", e.target.value)} />
+                </div>
+              </div>
+              <div className="rounded-lg bg-muted/40 p-3 text-sm">
+                <p className="text-xs text-muted-foreground">Endereço como aparece para o cliente:</p>
+                <p className="font-medium">
+                  {composePickupAddress({
+                    ...settings,
+                    addressStreet: form.addressStreet,
+                    addressNumber: form.addressNumber,
+                    addressComplement: form.addressComplement,
+                    addressNeighborhood: form.addressNeighborhood,
+                    pickupCity: form.pickupCity,
+                    pickupState: form.pickupState,
+                    pickupCep: normalizeCep(form.pickupCep),
+                  } as DeliverySettings) || "—"}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="entrega" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Opções de entrega</CardTitle>
+              <CardDescription>
+                Como a taxa é calculada e quando o frete é grátis. A taxa
+                por km está desligada; a taxa fixa de R$ 5 e o frete grátis
+                acima de R$ 150 são os valores de teste já decididos.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Taxa fixa</p>
+                    <p className="text-xs text-muted-foreground">Um valor único por entrega.</p>
+                  </div>
+                  <Switch
+                    checked={form.deliveryFeeMode === "fixed"}
+                    onCheckedChange={(v) => setField("deliveryFeeMode", v ? "fixed" : "per_km")}
+                  />
+                </div>
+                {form.deliveryFeeMode === "fixed" && (
+                  <div className="space-y-2 max-w-xs">
+                    <Label htmlFor="def-delivery-fee">Taxa de entrega (R$)</Label>
+                    <Input id="def-delivery-fee" value={form.deliveryFee} onChange={(e) => setField("deliveryFee", e.target.value)} inputMode="decimal" placeholder="5,00" />
+                    {fieldError(errors, "deliveryFee")}
+                  </div>
+                )}
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Taxa por KM</p>
+                    <p className="text-xs text-muted-foreground">A taxa é calculada pela distância. Desligada por enquanto.</p>
+                  </div>
+                  <Switch
+                    checked={form.deliveryFeeMode === "per_km"}
+                    onCheckedChange={(v) => setField("deliveryFeeMode", v ? "per_km" : "fixed")}
+                  />
+                </div>
+                {form.deliveryFeeMode === "per_km" && (
+                  <div className="space-y-2 max-w-xs">
+                    <Label htmlFor="def-fee-km">Taxa por KM (R$)</Label>
+                    <Input id="def-fee-km" value={form.feePerKm} onChange={(e) => setField("feePerKm", e.target.value)} inputMode="decimal" placeholder="0" />
+                    {fieldError(errors, "feePerKm")}
+                    <p className="text-xs text-muted-foreground">
+                      A taxa por km ainda não é calculada no checkout (falta
+                      a distância do cliente); fica só registrada aqui.
+                    </p>
+                  </div>
+                )}
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Frete grátis</p>
+                    <p className="text-xs text-muted-foreground">Entrega grátis a partir de um valor de pedido.</p>
+                  </div>
+                  <Switch checked={form.freeDeliveryEnabled} onCheckedChange={(v) => setBoolField("freeDeliveryEnabled", v)} />
+                </div>
+                {form.freeDeliveryEnabled && (
+                  <div className="space-y-2 max-w-xs">
+                    <Label htmlFor="def-free-threshold">Frete grátis acima de (R$)</Label>
+                    <Input id="def-free-threshold" value={form.freeDeliveryThreshold} onChange={(e) => setField("freeDeliveryThreshold", e.target.value)} inputMode="decimal" placeholder="150,00" />
+                    {fieldError(errors, "freeDeliveryThreshold")}
+                  </div>
+                )}
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-area">Área de entrega</Label>
+                  <Input id="def-area" value={form.deliveryAreaLabel} onChange={(e) => setField("deliveryAreaLabel", e.target.value)} placeholder="Brasília inteiro" />
+                  {fieldError(errors, "deliveryAreaLabel")}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={form.acceptWithoutStock} onCheckedChange={(v) => setBoolField("acceptWithoutStock", !!v)} />
+                <span className="text-sm">Aceitar pedido sem estoque</span>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                O checkout ainda não lê este campo: hoje, produto sem
+                estoque aparece como esgotado na vitrine.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Impressora</CardTitle>
+              <CardDescription>
+                Impressão dos pedidos do delivery. Modelo e conexão ainda
+                não foram definidos, por isso os campos abaixo estão
+                desativados e nenhuma impressão é feita ou simulada.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="def-printer-model">Modelo da impressora</Label>
+                <Input id="def-printer-model" value="" disabled placeholder="A definir" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="def-printer-connection">Conexão</Label>
+                <Input id="def-printer-connection" value="" disabled placeholder="A definir — USB, rede ou Bluetooth" />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Status: não configurada.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="horario" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Horário de funcionamento</CardTitle>
+              <CardDescription>
+                Um intervalo por dia, como no Google Meu Negócio. Hoje a
+                loja funciona 24 horas em todos os dias; desligue um dia
+                para fechá-lo ou mude só o horário dele.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {WEEK_DAY_LABELS.map((day) => {
+                const h = form.hoursByDay[day.key] || { open: true, openTime: "00:00", closeTime: "23:59" };
+                return (
+                  <div key={day.key} className="flex flex-wrap items-center gap-3 border-b pb-3 last:border-0 last:pb-0">
+                    <Switch
+                      checked={h.open}
+                      onCheckedChange={(v) => setDayHours(day.key, { open: v })}
+                    />
+                    <span className="w-28 text-sm font-medium">{day.label}</span>
+                    {h.open ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          className="w-32"
+                          value={h.openTime}
+                          onChange={(e) => setDayHours(day.key, { openTime: e.target.value })}
+                          aria-label={`Abertura de ${day.label}`}
+                        />
+                        <span className="text-sm text-muted-foreground">até</span>
+                        <Input
+                          type="time"
+                          className="w-32"
+                          value={h.closeTime}
+                          onChange={(e) => setDayHours(day.key, { closeTime: e.target.value })}
+                          aria-label={`Fechamento de ${day.label}`}
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Fechado</span>
+                    )}
+                    {fieldError(errors, `hours-${day.key}`)}
+                  </div>
+                );
+              })}
+              <div className="space-y-2 pt-2">
+                <Label htmlFor="def-hours-label">Texto de horário exibido na loja</Label>
+                <Input
+                  id="def-hours-label"
+                  value={form.openingHoursLabel}
+                  onChange={(e) => setField("openingHoursLabel", e.target.value)}
+                  placeholder="Aberto 24 horas"
+                />
+                {fieldError(errors, "openingHoursLabel")}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="redes" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Redes sociais</CardTitle>
+              <CardDescription>
+                Ligue a rede para mostrar o campo da URL. Todas começam
+                desligadas, igual ao modelo.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {socialRow("Facebook", "socialFacebookEnabled", "socialFacebookUrl", "https://facebook.com/emporiominas")}
+              {socialRow("Instagram", "socialInstagramEnabled", "socialInstagramUrl", "https://instagram.com/emporiominas")}
+              {socialRow("Twitter / X", "socialTwitterEnabled", "socialTwitterUrl", "https://x.com/emporiominas")}
+              {socialRow("Link Externo", "socialExternalEnabled", "socialExternalUrl", "https://...")}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="pagamento" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Formas de pagamento do delivery</CardTitle>
+              <CardDescription>
+                Dinheiro (com troco) e cartão na maquininha funcionam no
+                checkout do delivery. O pagamento online depende do Mercado
+                Pago, que aparece sem conta conectada até ser configurado
+                com a cliente — igual ao modelo, onde ele fica desmarcado.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <p>Dinheiro (com troco) — habilitado no checkout do delivery.</p>
+              <p>Cartão na maquininha — habilitado no checkout do delivery.</p>
+              <p>Online (Mercado Pago) — só status, sem campos de chave.</p>
+            </CardContent>
+          </Card>
+          <AdminMercadoPagoPage />
+        </TabsContent>
+      </Tabs>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={handleSave}>Salvar definições</Button>
+        <Button type="button" variant="outline" onClick={handleRestoreDefaults}>
+          Restaurar padrões de teste
+        </Button>
+        {saved && (
+          <span className="text-sm text-emerald-700">Salvo! As telas da loja já usam os novos valores.</span>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Salvo neste navegador. A antiga página "Configurações do Delivery"
+        (/painel/admin/entregas/delivery) agora abre estas Definições.
+      </p>
+    </div>
+  );
+}

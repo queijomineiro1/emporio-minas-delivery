@@ -1,20 +1,26 @@
 // Ver Pedidos — gerenciamento de pedidos do delivery.
 //
-// Estrutura replicada do painel lojista observado (print "Ver
-// Pedidos"): uma só tabela CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL /
+// Estrutura replicada do painel lojista observado ao vivo em
+// 03/12/2026: uma só tabela CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL /
 // STATUS / AÇÃO, com filtros Todos / Hoje / 7 dias / 30 dias, busca,
-// filtros avançados, status alterável na própria linha, botões de
-// ação por pedido (ver, editar, imprimir, tempos, WhatsApp, copiar
-// código, excluir), paginação e botão Monitor (KDS). Identidade
-// Empório (dourado/creme/vermelho) no lugar do laranja do modelo.
-// Sem Comandas/Mesas, sem Caixa: só delivery (Entrega/Retirada).
+// filtros avançados, status alterável na própria linha (fluxo exato
+// do modelo: Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue
+// & Pendente, Entregue & Pago, Cancelado, Excluído — na lista, os
+// dois "Entregue" aparecem só como "Entregue"), botões de ação por
+// pedido (ver, editar, imprimir, WhatsApp, copiar código, excluir),
+// paginação e botão Monitor (KDS). O detalhe do pedido NÃO tem
+// funcionário responsável nem tempo de preparo, igual ao modelo:
+// número, data/hora, modo, origem, pagamento, itens com descrição,
+// subtotal/total e os botões Imprimir Pedido e Enviar no WhatsApp.
+// Identidade Empório (dourado/creme/vermelho) no lugar do laranja
+// do modelo. Sem Comandas/Mesas, sem Caixa: só delivery (Entrega/Retirada).
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Search, Eye, Pencil, Printer, Clock, MessageCircle, Copy, Trash2,
+  Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
   RefreshCw, List, LayoutGrid, Settings2, Monitor, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2, XCircle,
-  Hourglass, Truck, Package, ChefHat, BadgeCheck, SlidersHorizontal,
+  Hourglass, Bike, BadgeCheck, SlidersHorizontal,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,7 +41,6 @@ import {
   buildWhatsAppUrl,
   deleteDeliveryOrder,
   loadDeliveryOrders,
-  updateDeliveryOrder,
   updateDeliveryOrderStatus,
   type DeliveryOrder,
   type DeliveryOrderStatus,
@@ -53,14 +58,17 @@ import { formatBRL } from "@/config/delivery";
 
 const PAGE_SIZE = 10;
 
+// Rótulo exibido na lista: "Entregue & Pendente" e "Entregue & Pago"
+// aparecem só como "Entregue", igual ao modelo. No menu de opções
+// do status aparece o nome completo.
 const statusMeta: Record<UnifiedOrderStatus, { label: string; cls: string; icon: React.ElementType }> = {
-  "Novo": { label: "Novo", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: Clock },
-  "Aguardando": { label: "Aguardando", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: Hourglass },
-  "Em preparo": { label: "Em preparo", cls: "bg-orange-100 text-orange-800 border-orange-200", icon: ChefHat },
-  "Em Rota": { label: "Em Rota", cls: "bg-sky-100 text-sky-800 border-sky-200", icon: Truck },
-  "Aguardando retirada": { label: "Aguardando retirada", cls: "bg-violet-100 text-violet-800 border-violet-200", icon: Package },
+  "Aceito": { label: "Aceito", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: CheckCircle2 },
+  "Preparando": { label: "Preparando", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: Hourglass },
   "Pronto": { label: "Pronto", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: CheckCircle2 },
-  "Finalizado": { label: "Finalizado", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: BadgeCheck },
+  "Saiu P/ Entrega": { label: "Saiu P/ Entrega", cls: "bg-sky-100 text-sky-800 border-sky-200", icon: Bike },
+  "Entregue": { label: "Entregue", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: BadgeCheck },
+  "Entregue & Pendente": { label: "Entregue", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: BadgeCheck },
+  "Entregue & Pago": { label: "Entregue", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: BadgeCheck },
   "Cancelado": { label: "Cancelado", cls: "bg-red-100 text-red-800 border-red-200", icon: XCircle },
   "Excluído": { label: "Excluído", cls: "bg-zinc-100 text-zinc-600 border-zinc-200", icon: Trash2 },
 };
@@ -151,7 +159,6 @@ export default function AdminOrdersPage() {
   const [profileName, setProfileName] = useState("");
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
-  const [timesOrder, setTimesOrder] = useState<UnifiedOrder | null>(null);
 
   const reload = () => {
     setDeliveryOrders(loadDeliveryOrders());
@@ -287,18 +294,6 @@ export default function AdminOrdersPage() {
     });
   };
 
-  const handleSaveDeliveryDetail = () => {
-    if (!deliveryDetail) return;
-    updateDeliveryOrder(deliveryDetail.code, {
-      employeeName: deliveryDetail.employeeName,
-      prepTimeMinutes: deliveryDetail.prepTimeMinutes,
-    });
-    setDeliveryOrders((prev) =>
-      prev.map((o) => (o.code === deliveryDetail.code ? deliveryDetail : o))
-    );
-    toast({ title: "Detalhes do pedido salvos!" });
-  };
-
   const openStoreDetail = async (row: UnifiedOrder) => {
     const order = row.storeOrder;
     setDetailOrder(order);
@@ -341,7 +336,7 @@ export default function AdminOrdersPage() {
           className={`h-8 w-auto gap-1.5 rounded-full border text-xs font-semibold ${meta.cls}`}
         >
           <Icon className="h-3.5 w-3.5" />
-          <SelectValue />
+          <span>{meta.label}</span>
         </SelectTrigger>
         <SelectContent>
           {statusOptions(row).map((opt) => (
@@ -384,14 +379,6 @@ export default function AdminOrdersPage() {
           onClick={handlePrint}
         >
           <Printer className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          size="icon"
-          className="h-8 w-8 rounded-md bg-slate-800 hover:bg-slate-900 text-white"
-          title="Tempos do pedido"
-          onClick={() => setTimesOrder(row)}
-        >
-          <Clock className="h-3.5 w-3.5" />
         </Button>
         {waUrl ? (
           <Button
@@ -851,7 +838,7 @@ export default function AdminOrdersPage() {
                     }}
                   >
                     <SelectTrigger className="h-8 text-xs w-full">
-                      <SelectValue />
+                      <span>{statusMeta[deliveryDetail.status].label}</span>
                     </SelectTrigger>
                     <SelectContent>
                       {DELIVERY_ORDER_STATUSES.map((s) => (
@@ -861,38 +848,18 @@ export default function AdminOrdersPage() {
                   </Select>
                 </Detail>
               </div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <p className="text-xs text-muted-foreground">Funcionário responsável</p>
-                  <Input
-                    value={deliveryDetail.employeeName || ""}
-                    onChange={(e) => setDeliveryDetail({ ...deliveryDetail, employeeName: e.target.value })}
-                    placeholder="A definir"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs text-muted-foreground">Tempo de preparo (min)</p>
-                  <Input
-                    type="number"
-                    value={deliveryDetail.prepTimeMinutes ?? ""}
-                    onChange={(e) => setDeliveryDetail({ ...deliveryDetail, prepTimeMinutes: e.target.value === "" ? undefined : Number(e.target.value) })}
-                    placeholder="Ex.: 30"
-                  />
-                </div>
-              </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={handleSaveDeliveryDetail}>Salvar responsável e tempo</Button>
                 <Button size="sm" variant="outline" onClick={handlePrint}>
-                  <Printer className="h-3.5 w-3.5 mr-1.5" /> Imprimir
+                  <Printer className="h-3.5 w-3.5 mr-1.5" /> Imprimir Pedido
                 </Button>
                 {buildWhatsAppUrl(deliveryDetail) ? (
                   <Button size="sm" variant="outline" asChild>
                     <a href={buildWhatsAppUrl(deliveryDetail) as string} target="_blank" rel="noreferrer">
-                      <MessageCircle className="h-3.5 w-3.5 mr-1.5" /> WhatsApp
+                      <MessageCircle className="h-3.5 w-3.5 mr-1.5" /> Enviar no WhatsApp
                     </a>
                   </Button>
                 ) : (
-                  <Button size="sm" variant="outline" disabled>WhatsApp</Button>
+                  <Button size="sm" variant="outline" disabled>Enviar no WhatsApp</Button>
                 )}
               </div>
               {deliveryDetail.mode === "entrega" && deliveryDetail.address && (
@@ -975,29 +942,6 @@ export default function AdminOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Tempos do pedido */}
-      <Dialog open={!!timesOrder} onOpenChange={(open) => !open && setTimesOrder(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tempos do pedido {timesOrder?.code}</DialogTitle>
-          </DialogHeader>
-          {timesOrder && (
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Criado em</span><span>{new Date(timesOrder.createdAt).toLocaleString("pt-BR")}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Tempo desde o pedido</span><span>{Math.max(0, Math.round((Date.now() - new Date(timesOrder.createdAt).getTime()) / 60000))} min</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Tempo de preparo</span><span>{timesOrder.prepTimeMinutes ? `${timesOrder.prepTimeMinutes} min` : "Não registrado"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Agendado para</span><span>{timesOrder.scheduledAt ? new Date(timesOrder.scheduledAt).toLocaleString("pt-BR") : "Sem agendamento"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Modo</span><span>{timesOrder.modeLabel}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span>{statusMeta[timesOrder.status].label}</span></div>
-              <p className="text-xs text-muted-foreground pt-2">
-                Tempo de espera e tempo de entrega ainda não são registrados
-                automaticamente; o tempo de preparo vem do campo editável no
-                detalhe do pedido.
-              </p>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Definições da tela de pedidos, no modelo do painel lojista. */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>

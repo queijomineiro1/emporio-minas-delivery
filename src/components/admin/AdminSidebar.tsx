@@ -40,7 +40,6 @@ const paymentSubItems = [
 ];
 
 const shippingSubItems = [
-  { title: "Configurações do Delivery", url: "/painel/admin/entregas/delivery" },
   { title: "Métodos de Entrega", url: "/painel/admin/entregas/metodos" },
   { title: "Melhor Envio", url: "/painel/admin/entregas/melhor-envio" },
   { title: "Faixas e Regras", url: "/painel/admin/entregas/regras" },
@@ -148,6 +147,14 @@ export function AdminSidebar() {
                   <NavLink to="/painel/admin/dashboard" className="hover:bg-muted/50" activeClassName="bg-accent/10 text-accent font-medium">
                     <LayoutDashboard className="mr-2 h-4 w-4" />
                     {!collapsed && <span>Dashboard</span>}
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <NavLink to="/painel/admin/definicoes" className="hover:bg-muted/50" activeClassName="bg-accent/10 text-accent font-medium">
+                    <Settings className="mr-2 h-4 w-4" />
+                    {!collapsed && <span>Definições</span>}
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>

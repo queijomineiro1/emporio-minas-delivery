@@ -5,8 +5,10 @@
 // do delivery) e os pedidos da loja (Supabase, e-commerce) viram uma
 // só lista, no formato da tabela "Ver Pedidos" do painel lojista
 // observado (CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL / STATUS /
-// AÇÃO). Nada aqui inventa dado: só normaliza e agrega o que já
-// existe nas duas fontes.
+// AÇÃO). O fluxo de status é o do painel lojista observado ao vivo
+// em 03/12/2026: Aceito, Preparando, Pronto, Saiu P/ Entrega,
+// Entregue (& Pendente / & Pago), Cancelado e Excluído. Nada aqui
+// inventa dado: só normaliza e agrega o que já existe nas duas fontes.
 // ─────────────────────────────────────────────────────────────────
 import {
   DELIVERY_PAYMENT_LABELS,
@@ -19,13 +21,13 @@ import { formatBRL } from "@/config/delivery";
 export type OrderSource = "delivery" | "loja";
 
 export type UnifiedOrderStatus =
-  | "Novo"
-  | "Aguardando"
-  | "Em preparo"
-  | "Em Rota"
-  | "Aguardando retirada"
+  | "Aceito"
+  | "Preparando"
   | "Pronto"
-  | "Finalizado"
+  | "Saiu P/ Entrega"
+  | "Entregue"
+  | "Entregue & Pendente"
+  | "Entregue & Pago"
   | "Cancelado"
   | "Excluído";
 
@@ -76,26 +78,26 @@ export interface UnifiedOrder {
 
 // ── Mapeamento de status da loja (Supabase) para o vocabulário do delivery ──
 export const STORE_STATUS_MAP: Record<string, UnifiedOrderStatus> = {
-  pending: "Novo",
-  pending_payment: "Aguardando",
-  paid: "Aguardando",
-  confirmed: "Aguardando",
-  preparing: "Em preparo",
-  shipped: "Em Rota",
-  delivered: "Finalizado",
+  pending: "Aceito",
+  pending_payment: "Aceito",
+  paid: "Aceito",
+  confirmed: "Aceito",
+  preparing: "Preparando",
+  shipped: "Saiu P/ Entrega",
+  delivered: "Entregue & Pago",
   cancelled: "Cancelado",
   payment_failed: "Cancelado",
   refunded: "Excluído",
 };
 
 export const STORE_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "pending", label: "Novo" },
-  { value: "pending_payment", label: "Aguardando" },
-  { value: "paid", label: "Aguardando pagamento" },
-  { value: "confirmed", label: "Confirmado" },
-  { value: "preparing", label: "Em preparo" },
-  { value: "shipped", label: "Em Rota" },
-  { value: "delivered", label: "Finalizado" },
+  { value: "pending", label: "Aceito" },
+  { value: "pending_payment", label: "Aceito" },
+  { value: "paid", label: "Aceito" },
+  { value: "confirmed", label: "Aceito" },
+  { value: "preparing", label: "Preparando" },
+  { value: "shipped", label: "Saiu P/ Entrega" },
+  { value: "delivered", label: "Entregue & Pago" },
   { value: "cancelled", label: "Cancelado" },
 ];
 
@@ -191,7 +193,7 @@ export function unifyStoreOrder(o: any, profileName?: string): UnifiedOrder {
     discount: Number(o.discount) || 0,
     total: Number(o.total) || 0,
     notes: o.notes,
-    status: STORE_STATUS_MAP[rawStatus] || "Novo",
+    status: STORE_STATUS_MAP[rawStatus] || "Aceito",
     rawStatus,
     items: [],
     scheduledAt: null,
@@ -285,7 +287,9 @@ export interface OverviewStats {
 }
 
 export function overviewStats(orders: UnifiedOrder[]): OverviewStats {
-  const completed = orders.filter((o) => o.status === "Finalizado");
+  const completed = orders.filter(
+    (o) => o.status === "Entregue" || o.status === "Entregue & Pendente" || o.status === "Entregue & Pago"
+  );
   const cancelled = orders.filter(
     (o) => o.status === "Cancelado" || o.status === "Excluído"
   );

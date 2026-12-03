@@ -15,26 +15,24 @@ import {
 import { formatBRL } from "@/config/delivery";
 import { useToast } from "@/hooks/use-toast";
 
-// KDS — quadro da cozinha, no modelo do painel lojista observado:
-// colunas Novos, Em Preparo, Pronto, Em Rota e Finalizados, com abas
-// Entrega e Retirada (sem aba Mesa). Só leitura e mudança de status,
-// igual à tela de pedidos; sem impressão real. Os pedidos ficam
-// salvos neste navegador (localStorage).
+// KDS — quadro da cozinha, no modelo do painel lojista observado ao
+// vivo em 03/12/2026: colunas Aceito, Preparando, Pronto, Saiu P/
+// Entrega e Entregue, com abas Entrega e Retirada (sem aba Mesa). Só
+// leitura e mudança de status, igual à tela de pedidos; sem
+// impressão real. Os pedidos ficam salvos neste navegador (localStorage).
 const COLUMNS: Array<{ id: string; title: string; statuses: DeliveryOrderStatus[] }> = [
-  { id: "novos", title: "Novos", statuses: ["Novo", "Aguardando"] },
-  { id: "preparo", title: "Em Preparo", statuses: ["Em preparo"] },
-  { id: "pronto", title: "Pronto", statuses: ["Pronto", "Aguardando retirada"] },
-  { id: "rota", title: "Em Rota", statuses: ["Em Rota"] },
-  { id: "finalizados", title: "Finalizados", statuses: ["Finalizado"] },
+  { id: "aceitos", title: "Aceitos", statuses: ["Aceito"] },
+  { id: "preparo", title: "Preparando", statuses: ["Preparando"] },
+  { id: "pronto", title: "Pronto", statuses: ["Pronto"] },
+  { id: "rota", title: "Saiu P/ Entrega", statuses: ["Saiu P/ Entrega"] },
+  { id: "entregues", title: "Entregues", statuses: ["Entregue", "Entregue & Pendente", "Entregue & Pago"] },
 ];
 
 const NEXT_STATUS: Record<string, { label: string; status: DeliveryOrderStatus }> = {
-  Novo: { label: "Iniciar preparo", status: "Em preparo" },
-  Aguardando: { label: "Iniciar preparo", status: "Em preparo" },
-  "Em preparo": { label: "Marcar pronto", status: "Pronto" },
-  Pronto: { label: "Saiu para entrega", status: "Em Rota" },
-  "Aguardando retirada": { label: "Finalizar", status: "Finalizado" },
-  "Em Rota": { label: "Finalizar", status: "Finalizado" },
+  Aceito: { label: "Iniciar preparo", status: "Preparando" },
+  Preparando: { label: "Marcar pronto", status: "Pronto" },
+  Pronto: { label: "Saiu para entrega", status: "Saiu P/ Entrega" },
+  "Saiu P/ Entrega": { label: "Marcar entregue", status: "Entregue & Pago" },
 };
 
 export default function AdminKDSPage() {
@@ -49,9 +47,9 @@ export default function AdminKDSPage() {
   const handleAdvance = (order: DeliveryOrder) => {
     const next = NEXT_STATUS[order.status];
     if (!next) return;
-    // Retirada não vai para "Em Rota": vai direto para Finalizado.
+    // Retirada não vai para "Saiu P/ Entrega": vai direto para entregue.
     const target: DeliveryOrderStatus =
-      order.mode === "retirada" && next.status === "Em Rota" ? "Finalizado" : next.status;
+      order.mode === "retirada" && next.status === "Saiu P/ Entrega" ? "Entregue & Pago" : next.status;
     updateDeliveryOrderStatus(order.code, target);
     setOrders((prev) => prev.map((o) => (o.code === order.code ? { ...o, status: target } : o)));
     toast({ title: `Pedido ${order.code} atualizado para ${target}!` });

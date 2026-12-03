@@ -145,7 +145,7 @@ const DeliveryCheckoutPage = () => {
     const code = generateDeliveryOrderCode();
     const order: DeliveryOrder = {
       code,
-      status: "Novo",
+      status: "Aceito",
       items: items.map((item) => {
         const unitPrice =
           item.product.sale_price != null && Number(item.product.sale_price) > 0

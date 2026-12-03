@@ -34,14 +34,16 @@ function inHeaderPeriod(iso: string, period: HeaderPeriod): boolean {
   return true;
 }
 
+// Fluxo de status do painel lojista observado ao vivo em 03/12/2026.
+// "Entregue & Pendente" e "Entregue & Pago" aparecem como "Entregue".
 const statusCls: Record<string, string> = {
-  "Novo": "bg-amber-100 text-amber-800",
-  "Aguardando": "bg-amber-100 text-amber-800",
-  "Em preparo": "bg-orange-100 text-orange-800",
-  "Em Rota": "bg-sky-100 text-sky-800",
-  "Aguardando retirada": "bg-violet-100 text-violet-800",
+  "Aceito": "bg-emerald-100 text-emerald-800",
+  "Preparando": "bg-amber-100 text-amber-800",
   "Pronto": "bg-emerald-100 text-emerald-800",
-  "Finalizado": "bg-emerald-100 text-emerald-800",
+  "Saiu P/ Entrega": "bg-sky-100 text-sky-800",
+  "Entregue": "bg-emerald-100 text-emerald-800",
+  "Entregue & Pendente": "bg-amber-100 text-amber-800",
+  "Entregue & Pago": "bg-emerald-100 text-emerald-800",
   "Cancelado": "bg-red-100 text-red-800",
   "Excluído": "bg-zinc-100 text-zinc-600",
 };
@@ -112,7 +114,7 @@ export default function AdminDashboardPage() {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Visão geral</h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Total de pedidos</p><p className="text-2xl font-bold">{overview.total}</p><p className="text-xs text-muted-foreground">Ticket médio {formatBRL(overview.avgTicket)}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos realizados</p><p className="text-2xl font-bold text-emerald-600">{overview.completed}</p><p className="text-xs text-muted-foreground">Finalizados no período</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos realizados</p><p className="text-2xl font-bold text-emerald-600">{overview.completed}</p><p className="text-xs text-muted-foreground">Entregues no período</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos cancelados</p><p className="text-2xl font-bold text-red-600">{overview.cancelled}</p><p className="text-xs text-muted-foreground">Cancelados ou excluídos</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Valor total</p><p className="text-2xl font-bold">{formatBRL(overview.revenue)}</p><p className="text-xs text-muted-foreground">{filtered.length} pedido{filtered.length === 1 ? "" : "s"} no período</p></CardContent></Card>
         </div>

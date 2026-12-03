@@ -54,6 +54,7 @@ import AdminShippingMethodsPage from "./pages/admin/AdminShippingMethodsPage";
 import AdminMelhorEnvioPage from "./pages/admin/AdminMelhorEnvioPage";
 import AdminShippingRulesPage from "./pages/admin/AdminShippingRulesPage";
 import AdminDeliverySettingsPage from "./pages/admin/AdminDeliverySettingsPage";
+import AdminDefinitionsPage from "./pages/admin/AdminDefinitionsPage";
 import AdminEmailsPage from "./pages/admin/AdminEmailsPage";
 import AdminEmailTemplateEditPage from "./pages/admin/AdminEmailTemplateEditPage";
 import AdminNossaHistoriaPage from "./pages/admin/AdminNossaHistoriaPage";
@@ -110,6 +111,7 @@ const App = () => (
               <Route path="produtos/categorias" element={<AdminCategoriesPage />} />
               <Route path="produtos/estoque" element={<AdminStockPage />} />
               <Route path="pedidos" element={<AdminOrdersPage />} />
+              <Route path="definicoes" element={<AdminDefinitionsPage />} />
               <Route path="kds" element={<AdminKDSPage />} />
               <Route path="clientes" element={<AdminCustomersPage />} />
               <Route path="cupons" element={<AdminCouponsPage />} />

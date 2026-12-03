@@ -46,7 +46,8 @@ export default function AdminLayout() {
     if (path.includes("pagamentos/transacoes")) return "Transações";
     if (path.includes("entregas/metodos")) return "Métodos de Entrega";
     if (path.includes("entregas/melhor-envio")) return "Melhor Envio";
-    if (path.includes("entregas/delivery")) return "Configurações do Delivery";
+    if (path.includes("definicoes")) return "Definições";
+    if (path.includes("entregas/delivery")) return "Definições";
     if (path.includes("entregas/regras")) return "Faixas e Regras";
     if (path.includes("produtos/categorias")) return "Categorias";
     if (path.includes("produtos/estoque")) return "Estoque";

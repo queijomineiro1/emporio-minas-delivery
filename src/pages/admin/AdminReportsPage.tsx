@@ -275,7 +275,7 @@ export default function AdminReportsPage() {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Visão geral</h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Total de pedidos</p><p className="text-2xl font-bold">{overview.total}</p><p className="text-xs text-muted-foreground">Ticket médio {formatBRL(overview.avgTicket)}</p></CardContent></Card>
-          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos realizados</p><p className="text-2xl font-bold text-emerald-600">{overview.completed}</p><p className="text-xs text-muted-foreground">Finalizados no período</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos realizados</p><p className="text-2xl font-bold text-emerald-600">{overview.completed}</p><p className="text-xs text-muted-foreground">Entregues no período</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Pedidos cancelados</p><p className="text-2xl font-bold text-red-600">{overview.cancelled}</p><p className="text-xs text-muted-foreground">Cancelados ou excluídos</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground uppercase">Valor total</p><p className="text-2xl font-bold">{formatBRL(overview.revenue)}</p><Delta value={revenueDelta} /></CardContent></Card>
         </div>

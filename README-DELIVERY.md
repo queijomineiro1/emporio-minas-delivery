@@ -21,11 +21,11 @@ e não foi alterado por esta versão.
   no WhatsApp, agendamento com data e hora, endereço só na entrega e
   pagamento em Dinheiro (com campo de troco), Cartão na maquininha ou
   Online.
-- Confirmação em `/delivery/sucesso`: pedido com status Novo, resumo
+- Confirmação em `/delivery/sucesso`: pedido com status Aceito, resumo
   completo, botão para enviar o pedido no WhatsApp e botão para copiar
   o texto do pedido. Nenhum envio é feito automaticamente.
 - O pedido do delivery fica salvo neste navegador (localStorage), com
-  status Novo, para consulta na tela de sucesso. Ele ainda não vai
+  status Aceito, para consulta na tela de sucesso. Ele ainda não vai
   para a tabela de pedidos do Supabase nem para o painel de pedidos
   do admin. Veja "O que a v1 não faz".
 - Identidade visual mantida: vídeo do Hero, logo da vaquinha, fundo
@@ -104,8 +104,10 @@ As configurações do delivery (endereço de retirada, CEP, cidade e
 estado, horário, taxa de entrega, frete grátis acima de, pedido
 mínimo, área de entrega e número do WhatsApp de pedidos) são
 editáveis no painel do admin, em
-`/painel/admin/entregas/delivery` (menu Entregas, item
-"Configurações do Delivery"). A página salva no navegador, na
+`/painel/admin/definicoes` (menu Definições, com as abas Geral,
+Endereço, Opções de Entrega, Horário de Funcionamento, Redes
+Sociais e Formas de Pagamento). A rota antiga
+`/painel/admin/entregas/delivery` redireciona para cá. A página salva no navegador, na
 chave de localStorage `emporio-delivery-settings`, e as telas da
 loja passam a usar os valores salvos na hora, sem editar código.
 O botão "Restaurar padrões de teste" volta aos padrões de
@@ -133,8 +135,8 @@ Criados (v1 + testes):
   carregar, salvar, validar e restaurar as configurações salvas
   no painel do admin (chave `emporio-delivery-settings`).
 - `src/pages/admin/AdminDeliverySettingsPage.tsx`: página de
-  Configurações do Delivery no painel do admin, rota
-  `/painel/admin/entregas/delivery`, com os campos editáveis e
+  Definições no painel do admin, rota
+  `/painel/admin/definicoes`, com os campos editáveis e
   validação de CEP, taxa e pedido mínimo.
 - `src/data/deliveryTestProducts.ts`: catálogo de teste com os 13
   produtos do site, usado só como fallback quando o Supabase
@@ -183,7 +185,7 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
 1. Endereço completo de retirada: agora é o valor informado pelo
    Cristiano em 30/11/2026 (SQSW 300, Projeção 01, Setor Sudoeste,
    Brasília, DF, CEP 70673-020) e pode ser alterado no painel do
-   admin, em `/painel/admin/entregas/delivery`.
+   admin, em `/painel/admin/definicoes`.
 2. Número do WhatsApp da loja, para substituir o número de teste
    em `src/config/delivery.ts` antes de ir ao ar.
 3. Impressora. Modelo e conexão ainda não informados. Nenhuma
@@ -212,7 +214,7 @@ foram alteradas e nenhum segredo foi colocado no código.
   admin, para a impressora ou para o WhatsApp de forma automática.
 - Não calcula frete por CEP e não usa o Melhor Envio. O endereço da
   entrega é só texto no pedido, para a loja conferir.
-- Pedidos continuam só no navegador (localStorage), com status Novo,
+- Pedidos continuam só no navegador (localStorage), com status Aceito,
   e o pagamento Online continua bloqueado, com aviso na tela.
 - Não tem área de planos, área de API, nem código multi-loja. É só
   Empório Minas, um único delivery.
