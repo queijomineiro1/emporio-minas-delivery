@@ -65,3 +65,5 @@ export function CategoryIcon({
       return <Package size={26} className={color} />;
   }
 }
+
+export default CategoryIcon;
