@@ -866,11 +866,12 @@ export default function AdminOrdersPage() {
 
       {/* Definições da tela de pedidos, no modelo do painel lojista. */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Definições da tela de pedidos</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 text-sm">
+          <div className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+            <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Tipo de visualização</Label>
               <div className="flex gap-2">
@@ -908,6 +909,12 @@ export default function AdminOrdersPage() {
               <Label>Exibir o nome do cliente</Label>
               <Switch checked={settings.showClientName} onCheckedChange={(v) => saveSettings({ showClientName: v })} />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label>Notificação de novos pedidos</Label>
+              <Switch checked={settings.notifyNew} onCheckedChange={(v) => saveSettings({ notifyNew: v })} />
+            </div>
+            </div>
+            <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <Label>Som de notificação</Label>
               <Switch checked={settings.sound} onCheckedChange={(v) => saveSettings({ sound: v })} />
@@ -973,21 +980,18 @@ export default function AdminOrdersPage() {
                 <Volume2 className="h-4 w-4 mr-1.5" /> Testar som
               </Button>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <Label>Notificação de novos pedidos</Label>
-              <Switch checked={settings.notifyNew} onCheckedChange={(v) => saveSettings({ notifyNew: v })} />
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground sm:col-span-2">
               O som do alerta repete em loop a cada 4 segundos até você
               abrir o pedido ou mudar o status dele. O som só toca depois
               que você já clicou em algum lugar da página (regra do
               navegador). O alerta só dispara para pedidos feitos neste
               mesmo navegador, com o painel aberto.
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground sm:col-span-2">
               As preferências ficam salvas neste navegador.
             </p>
-            <div className="flex justify-end">
+            <div className="flex justify-end sm:col-span-2">
               <Button variant="outline" onClick={() => setSettingsOpen(false)}>Fechar</Button>
             </div>
           </div>

@@ -4,7 +4,8 @@
 // 03/12/2026, com as ressalvas pedidas pelo Cristiano: abas Geral,
 // Endereço, Opções de Entrega, Horário de Funcionamento (estilo
 // Google Meu Negócio: um intervalo por dia, sem turnos), Redes
-// Sociais e Formas de Pagamento (só Mercado Pago, como status).
+// Sociais, Formas de Pagamento (só Mercado Pago, como status) e
+// Vitrine (seções da página inicial, que começam ocultas).
 // NÃO existem aqui: Template, Imagens, Notificações, Totem,
 // Segurança, APIs, SEO nem Lojas Filiais.
 //
@@ -110,6 +111,10 @@ type FormState = {
   socialTwitterUrl: string;
   socialExternalEnabled: boolean;
   socialExternalUrl: string;
+  // Vitrine: seções da página inicial que podem ser mostradas de
+  // novo (as duas começam ocultas, 03/12/2026).
+  showCategoriesSection: boolean;
+  showStorySection: boolean;
 };
 
 function money(v: number): string {
@@ -178,6 +183,8 @@ function toForm(s: DeliverySettings): FormState {
     socialTwitterUrl: s.socialTwitterUrl,
     socialExternalEnabled: s.socialExternalEnabled,
     socialExternalUrl: s.socialExternalUrl,
+    showCategoriesSection: s.showCategoriesSection,
+    showStorySection: s.showStorySection,
   };
 }
 
@@ -283,6 +290,8 @@ export default function AdminDefinitionsPage() {
       socialTwitterUrl: form.socialTwitterUrl.trim(),
       socialExternalEnabled: form.socialExternalEnabled,
       socialExternalUrl: form.socialExternalUrl.trim(),
+      showCategoriesSection: form.showCategoriesSection,
+      showStorySection: form.showStorySection,
     };
     // O endereço de retirada exibido na loja é montado dos campos
     // estruturados da aba Endereço.
@@ -388,6 +397,7 @@ export default function AdminDefinitionsPage() {
           <TabsTrigger value="horario">Horário de Funcionamento</TabsTrigger>
           <TabsTrigger value="redes">Redes Sociais</TabsTrigger>
           <TabsTrigger value="pagamento">Formas de Pagamento</TabsTrigger>
+          <TabsTrigger value="vitrine">Vitrine</TabsTrigger>
         </TabsList>
 
         <TabsContent value="geral" className="space-y-4">
@@ -880,6 +890,26 @@ export default function AdminDefinitionsPage() {
             </CardContent>
           </Card>
           <AdminMercadoPagoPage />
+        </TabsContent>
+
+        <TabsContent value="vitrine" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Seções da vitrine</CardTitle>
+              <CardDescription>
+                Mostra ou oculta seções da página inicial da loja. As duas
+                começam ocultas (03/12/2026, pedido do Cristiano); ligue
+                para mostrar de novo. A faixa de confiança ("Compra 100%
+                segura", "Entrega em Brasília" etc.) não tem interruptor:
+                ela fica sempre visível, logo abaixo de "Quem experimenta
+                recomenda".
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 divide-y">
+              {switchRow("Descubra nossos sabores", "Os cards de categorias (Queijos, Doces, Charcutaria, Cachaças) no topo da página inicial.", "showCategoriesSection")}
+              {switchRow("Tem mais que queijo, tem história", "O banner institucional sobre Minas, logo abaixo do cardápio.", "showStorySection")}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 

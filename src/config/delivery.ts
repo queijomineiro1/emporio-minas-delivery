@@ -98,6 +98,11 @@ export interface DeliverySettings {
   // intervalo por dia, sem turnos. Chaves: dom, seg, ter, qua,
   // qui, sex, sab.
   hoursByDay: Record<string, DayHours>;
+  // Vitrine: seções que o painel pode ocultar e mostrar de novo
+  // (aba Vitrine das Definições). Padrão: ocultas, até o Cristiano
+  // reativar no painel.
+  showCategoriesSection: boolean;
+  showStorySection: boolean;
 }
 
 export const DELIVERY_CONFIG: DeliverySettings = {
@@ -218,6 +223,11 @@ export const DELIVERY_CONFIG: DeliverySettings = {
     sex: { open: true, openTime: "00:00", closeTime: "23:59" },
     sab: { open: true, openTime: "00:00", closeTime: "23:59" },
   },
+  // Vitrine: "Descubra nossos sabores" e o banner "Tem mais que
+  // queijo, tem história" começam ocultos (03/12/2026, pedido do
+  // Cristiano); o painel reativa cada um na aba Vitrine.
+  showCategoriesSection: false,
+  showStorySection: false,
 };
 
 /** Padrões usados quando nada foi salvo no painel do admin. */
@@ -547,6 +557,8 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     socialExternalEnabled: asBoolean(partial.socialExternalEnabled, DEFAULT_DELIVERY_SETTINGS.socialExternalEnabled),
     socialExternalUrl: asText(partial.socialExternalUrl, DEFAULT_DELIVERY_SETTINGS.socialExternalUrl),
     hoursByDay: mergeHoursByDay(partial.hoursByDay),
+    showCategoriesSection: asBoolean(partial.showCategoriesSection, DEFAULT_DELIVERY_SETTINGS.showCategoriesSection),
+    showStorySection: asBoolean(partial.showStorySection, DEFAULT_DELIVERY_SETTINGS.showStorySection),
   };
 
   // Endereço de retirada: a fonte única são os campos estruturados
@@ -629,4 +641,37 @@ export function deliveryFeeLabel(
   if (subtotal >= settings.freeDeliveryThreshold) return "Grátis";
   if (!settings.deliveryFeeConfirmed) return "A confirmar";
   return formatBRL(settings.deliveryFee);
+}
+
+/** A loja está aberta agora? Usa o horário do dia (aba Horário das
+ *  Definições) e o interruptor "Ativa" da aba Geral. 00:00–23:59
+ *  conta como o dia inteiro. */
+export function isStoreOpenNow(
+  settings: DeliverySettings,
+  now: Date = new Date()
+): boolean {
+  if (!settings.storeActive) return false;
+  const day = WEEK_DAYS[now.getDay()];
+  const h = settings.hoursByDay?.[day];
+  if (!h || !h.open) return false;
+  const toMinutes = (t: string): number => {
+    const [hh, mm] = t.split(":").map(Number);
+    return (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+  };
+  const open = toMinutes(h.openTime);
+  const close = toMinutes(h.closeTime);
+  if (open === 0 && close === 23 * 60 + 59) return true;
+  const current = now.getHours() * 60 + now.getMinutes();
+  return current >= open && current <= close;
+}
+
+/** Horário de hoje, no formato "00:00–23:59" ou "Fechado". */
+export function todayHoursLabel(
+  settings: DeliverySettings,
+  now: Date = new Date()
+): string {
+  const day = WEEK_DAYS[now.getDay()];
+  const h = settings.hoursByDay?.[day];
+  if (!h || !h.open) return "Fechado hoje";
+  return `${h.openTime}–${h.closeTime}`;
 }

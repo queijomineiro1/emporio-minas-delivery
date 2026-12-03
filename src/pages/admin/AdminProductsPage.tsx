@@ -72,6 +72,9 @@ function productToFormData(p: any): Partial<ProductFormData> {
     cost_price: raw.cost_price || "",
     prep_time_minutes: raw.prep_time_minutes || "",
     offer_days: raw.offer_days || "",
+    // Oferta (seção PROMOÇÕES): guardados em page_content.
+    is_offer: raw.is_offer ?? false,
+    offer_image_url: raw.offer_image_url || "",
     low_stock_threshold: raw.low_stock_threshold || "",
     allow_backorder: raw.allow_backorder ?? false,
     sale_unit: raw.sale_unit || "unit",
@@ -193,6 +196,12 @@ function SortableProductRow({
               <span className="text-[10px] text-muted-foreground">{p.slug}</span>
               {p.weight && (
                 <span className="text-[10px] text-muted-foreground">Peso/volume: {p.weight}</span>
+              )}
+              {((p.page_content?.is_offer) ||
+                (p.sale_price && Number(p.sale_price) < Number(p.price))) && (
+                <span className="text-[10px] font-bold text-white bg-[#C91F26] px-1.5 py-0.5 rounded-full">
+                  OFERTA
+                </span>
               )}
             </div>
           </div>
@@ -421,6 +430,9 @@ export default function AdminProductsPage() {
     internal_notes: form.internal_notes, sale_start: form.sale_start, sale_end: form.sale_end,
     cost_price: form.cost_price, prep_time_minutes: form.prep_time_minutes,
     offer_days: form.offer_days,
+    // Oferta (seção PROMOÇÕES): guardados em page_content, sem
+    // coluna própria no banco.
+    is_offer: form.is_offer, offer_image_url: form.offer_image_url,
     low_stock_threshold: form.low_stock_threshold, allow_backorder: form.allow_backorder,
     sale_unit: form.sale_unit, stock_status: form.stock_status,
     shipping_class: form.shipping_class, special_shipping: form.special_shipping,

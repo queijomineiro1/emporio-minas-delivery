@@ -3,6 +3,7 @@ import { ShoppingCart, Heart, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@/types";
+import { isProductOnOffer } from "@/lib/offers";
 
 interface ProductCardProps {
   product: Product;
@@ -81,6 +82,11 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
             loading="lazy"
             className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
           />
+          {isProductOnOffer(product) && (
+            <span className="absolute top-2 left-2 bg-[#C91F26] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow pointer-events-none">
+              OFERTA
+            </span>
+          )}
           {outOfStock && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
               <span className="bg-[#1A1613] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
 import AddToCartModal from "./AddToCartModal";
 import ProductDetailModal from "./delivery/ProductDetailModal";
+import CategoryIcon from "./CategoryIcon";
 import { useActiveCategories, useProducts } from "@/hooks/useProducts";
 import type { Category, Product } from "@/types";
 
@@ -119,37 +120,73 @@ const ProductGrid = ({
           </p>
         </div>
 
-        {/* Filtro de categorias na mesma página */}
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-8" role="tablist" aria-label="Categorias do cardápio">
+        {/* Filtro de categorias: bolinhas com ícone e o texto abaixo,
+            no modelo do delivery digital (pedido do Cristiano). */}
+        <div
+          className="flex gap-3 sm:gap-4 justify-start sm:justify-center overflow-x-auto pb-2 mb-8 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible"
+          role="tablist"
+          aria-label="Categorias do cardápio"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={selectedCategory === "todas"}
             onClick={() => handleSelectCategory("todas")}
-            className={`flex-shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
-              selectedCategory === "todas"
-                ? "bg-[#1A1613] text-white border-[#1A1613]"
-                : "bg-white text-[#1A1613] border-[#D9CFC0] hover:border-[#C98D1B]"
-            }`}
+            className="flex flex-col items-center gap-1.5 w-[72px] sm:w-[84px] shrink-0 group"
           >
-            Todas
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.slug}
-              type="button"
-              role="tab"
-              aria-selected={selectedCategory === cat.slug}
-              onClick={() => handleSelectCategory(cat.slug)}
-              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors ${
-                selectedCategory === cat.slug
-                  ? "bg-[#1A1613] text-white border-[#1A1613]"
-                  : "bg-white text-[#1A1613] border-[#D9CFC0] hover:border-[#C98D1B]"
+            <span
+              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border flex items-center justify-center transition-all shadow-sm ${
+                selectedCategory === "todas"
+                  ? "border-[#C98D1B] ring-2 ring-[#C98D1B] bg-[#C98D1B]/10"
+                  : "border-[#EAE2D5] group-hover:border-[#C98D1B]/60"
               }`}
             >
-              {cat.name}
-            </button>
-          ))}
+              <CategoryIcon
+                slug="todas"
+                className={selectedCategory === "todas" ? "text-[#C98D1B]" : "text-[#A8903F]"}
+              />
+            </span>
+            <span
+              className={`text-[11px] sm:text-xs font-semibold text-center leading-tight ${
+                selectedCategory === "todas" ? "text-[#1A1613]" : "text-[#786C60]"
+              }`}
+            >
+              Todas
+            </span>
+          </button>
+          {categories.map((cat) => {
+            const active = selectedCategory === cat.slug;
+            return (
+              <button
+                key={cat.slug}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectCategory(cat.slug)}
+                className="flex flex-col items-center gap-1.5 w-[72px] sm:w-[84px] shrink-0 group"
+              >
+                <span
+                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border flex items-center justify-center transition-all shadow-sm ${
+                    active
+                      ? "border-[#C98D1B] ring-2 ring-[#C98D1B] bg-[#C98D1B]/10"
+                      : "border-[#EAE2D5] group-hover:border-[#C98D1B]/60"
+                  }`}
+                >
+                  <CategoryIcon
+                    slug={cat.slug}
+                    className={active ? "text-[#C98D1B]" : "text-[#A8903F]"}
+                  />
+                </span>
+                <span
+                  className={`text-[11px] sm:text-xs font-semibold text-center leading-tight ${
+                    active ? "text-[#1A1613]" : "text-[#786C60]"
+                  }`}
+                >
+                  {cat.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Produtos agrupados por categoria */}
@@ -158,7 +195,9 @@ const ProductGrid = ({
             <h3 className="font-serif-display text-xl md:text-2xl font-bold text-[#1A1613] mb-4">
               {group.category.name}
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 lg:gap-5">
+            {/* 3 colunas no desktop com o painel "Seu Pedido" ao lado;
+                4 no xl, quando sobra largura. */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
               {group.products.map((product) => (
                 <ProductCard
                   key={product.id}

@@ -47,6 +47,12 @@ export interface ProductFormData {
   cost_price: string;
   prep_time_minutes: string;
   offer_days: string;
+  // Oferta (seção PROMOÇÕES, no modelo do painel lojista): o
+  // interruptor marca o produto como oferta e a imagem da oferta
+  // é opcional (sem ela, usa a foto do produto). Também guardados
+  // em page_content.
+  is_offer: boolean;
+  offer_image_url: string;
   is_featured: boolean;
   is_active: boolean;
   is_virtual: boolean;
@@ -116,6 +122,8 @@ export const defaultFormData: ProductFormData = {
   cost_price: "",
   prep_time_minutes: "",
   offer_days: "",
+  is_offer: false,
+  offer_image_url: "",
   is_featured: false,
   is_active: true,
   is_virtual: false,
