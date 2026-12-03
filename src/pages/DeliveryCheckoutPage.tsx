@@ -577,7 +577,7 @@ const DeliveryCheckoutPage = () => {
                   {processing ? "Confirmando..." : "Confirmar Pedido"}
                 </Button>
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  O pedido fica com status Novo e o envio no WhatsApp é
+                  O pedido fica com status Aceito e o envio no WhatsApp é
                   feito por você na próxima tela. Nada é enviado sozinho.
                 </p>
               </div>

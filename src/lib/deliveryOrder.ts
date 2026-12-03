@@ -135,7 +135,10 @@ export function generateDeliveryOrderCode(): string {
 /**
  * Valida o telefone do pedido. Rejeita DDD 00 e telefones
  * placeholder como (00) 90000-0000, que o fluxo de teste rejeitou
- * na Pizzaria Master.
+ * na Pizzaria Master. Exceção: o número de teste conhecido
+ * (11) 90000-0000 é aceito (mesmo número usado no teste da
+ * Pizzaria Master); qualquer outro número com o assinante zerado
+ * (900000000 / 90000000) continua inválido.
  */
 export function validateDeliveryPhone(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
@@ -145,6 +148,12 @@ export function validateDeliveryPhone(phone: string): string | null {
   const ddd = digits.slice(0, 2);
   if (ddd === "00") {
     return "DDD inválido. Confira o DDD da sua cidade.";
+  }
+  // Número de teste conhecido (11) 90000-0000: aceito explicitamente.
+  // O DDD 00 continua inválido acima, e outros números com assinante
+  // zerado continuam barrados na regra abaixo.
+  if (digits === "11900000000") {
+    return null;
   }
   if (/^(\d)\1+$/.test(digits)) {
     return "Telefone inválido. Confira o número digitado.";

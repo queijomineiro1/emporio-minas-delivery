@@ -59,13 +59,13 @@ const DeliverySuccessPage = () => {
             <CheckCircle2 size={48} />
           </div>
           <span className="mb-3 inline-block rounded-full bg-[#F3ECE0] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#7C2D12]">
-            Status: Novo
+            Status: Aceito
           </span>
           <h1 className="font-serif-display text-2xl sm:text-3xl text-[#1A1613] mb-2">
             Pedido confirmado!
           </h1>
           <p className="font-sans-body text-sm sm:text-base text-[#786C60] mb-6">
-            Obrigado pelo pedido. Ele foi registrado com status Novo e
+            Obrigado pelo pedido. Ele foi registrado com status Aceito e
             aguarda a confirmação da loja.
           </p>
 
