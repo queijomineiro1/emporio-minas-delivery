@@ -1,18 +1,17 @@
 // Dashboard — Visão Geral do delivery, no formato da tela inicial do
 // painel lojista observado: Visão Geral, Resumo do Dia, Atalhos,
 // Últimos Pedidos e Produtos com Estoque Baixo. Tudo com dados reais
-// da lista unificada de pedidos (delivery + loja).
+// dos pedidos do delivery. Os pedidos da loja (e-commerce) não entram
+// neste painel, que é exclusivo do delivery.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart3, ShoppingCart } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { getOrders, getCustomers } from "@/services/adminService";
-import { loadDeliveryOrders } from "@/lib/deliveryOrder";
 import {
-  avgPrepTime, monthOrders, overviewStats, todayOrders, unifyOrders,
-  type UnifiedOrder,
+  avgPrepTime, loadUnifiedDeliveryOrders, monthOrders, overviewStats,
+  todayOrders, type UnifiedOrder,
 } from "@/lib/adminOrders";
 import { formatBRL } from "@/config/delivery";
 
@@ -41,7 +40,6 @@ const statusCls: Record<string, string> = {
   "Preparando": "bg-amber-100 text-amber-800",
   "Pronto": "bg-emerald-100 text-emerald-800",
   "Saiu P/ Entrega": "bg-sky-100 text-sky-800",
-  "Entregue": "bg-emerald-100 text-emerald-800",
   "Entregue & Pendente": "bg-amber-100 text-amber-800",
   "Entregue & Pago": "bg-emerald-100 text-emerald-800",
   "Cancelado": "bg-red-100 text-red-800",
@@ -55,14 +53,7 @@ export default function AdminDashboardPage() {
   const [lowStock, setLowStock] = useState<any[]>([]);
 
   useEffect(() => {
-    const delivery = loadDeliveryOrders();
-    Promise.all([getOrders(), getCustomers()]).then(([ordersRes, customersRes]) => {
-      const profileNames: Record<string, string> = {};
-      (customersRes.data || []).forEach((c: any) => {
-        profileNames[c.id] = c.full_name || c.email || "Cliente da loja";
-      });
-      setOrders(unifyOrders(delivery, ordersRes.data || [], profileNames));
-    });
+    setOrders(loadUnifiedDeliveryOrders());
     supabase.from("products").select("*").lt("stock", 15).order("stock").limit(5)
       .then(({ data }) => setLowStock(data || []));
   }, []);

@@ -6,8 +6,9 @@
 // Caixa, Movimentações de Caixa, Lançamentos Manuais, Entregadores,
 // Funcionários, Parceiros e Fidelidade: fora do escopo do delivery
 // (sem fechamento de caixa, por decisão do Cristiano). Tudo com
-// dados reais da lista unificada de pedidos; onde não há dado,
-// mostra "—" ou estado vazio, sem inventar número.
+// dados reais dos pedidos do delivery; onde não há dado, mostra "—"
+// ou estado vazio, sem inventar número. Os pedidos da loja
+// (e-commerce) não entram neste painel, que é exclusivo do delivery.
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,15 +23,13 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { Download, TrendingUp, TrendingDown, BarChart3, LineChart as LineChartIcon, Eye, Star } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { getOrders, getCustomers } from "@/services/adminService";
 import { getCategories, getProducts } from "@/services/productsService";
-import { loadDeliveryOrders } from "@/lib/deliveryOrder";
 import {
   avgPrepTime, byCategory, byDay, byDayOfMonth, byMode, byMonth,
   byProduct, byStatus, deltaPercent, downloadCsv, inPeriod,
-  monthOrders, overviewStats, previousPeriodRange, todayOrders,
-  topConsumers, unifyOrders, type PeriodKey, type UnifiedOrder,
+  loadUnifiedDeliveryOrders, monthOrders, overviewStats,
+  previousPeriodRange, todayOrders, topConsumers, type PeriodKey,
+  type UnifiedOrder,
 } from "@/lib/adminOrders";
 import { formatBRL } from "@/config/delivery";
 
@@ -71,20 +70,11 @@ export default function AdminReportsPage() {
   const [productPrice, setProductPrice] = useState<Record<string, { price: number; salePrice: number | null }>>({});
 
   useEffect(() => {
-    const delivery = loadDeliveryOrders();
+    setOrders(loadUnifiedDeliveryOrders());
     Promise.all([
-      getOrders(),
-      getCustomers(),
       getProducts({ perPage: 100 }),
       getCategories(),
-    ]).then(([ordersRes, customersRes, productsRes, categoriesRes]) => {
-      const profileNames: Record<string, string> = {};
-      (customersRes.data || []).forEach((c: any) => {
-        profileNames[c.id] = c.full_name || c.email || "Cliente da loja";
-      });
-      const store = ordersRes.data || [];
-      const unified = unifyOrders(delivery, store, profileNames);
-      setOrders(unified);
+    ]).then(([productsRes, categoriesRes]) => {
       const catMap: Record<number, string> = {};
       const costMap: Record<string, number> = {};
       const priceMap: Record<string, { price: number; salePrice: number | null }> = {};
@@ -104,28 +94,6 @@ export default function AdminReportsPage() {
         names[c.slug] = c.name;
       });
       setCategoryNames(names);
-      // Itens dos pedidos da loja: entram nas estatísticas por produto/categoria.
-      const storeIds = store.map((o: any) => o.id);
-      if (storeIds.length > 0) {
-        supabase.from("order_items").select("*").in("order_id", storeIds).then(({ data }) => {
-          if (!data || data.length === 0) return;
-          setOrders((prev) =>
-            prev.map((o) => {
-              if (o.source !== "loja") return o;
-              const items = (data as any[])
-                .filter((i) => i.order_id === o.storeOrder.id)
-                .map((i) => ({
-                  name: i.product_name,
-                  quantity: Number(i.quantity) || 0,
-                  unitPrice: Number(i.unit_price) || 0,
-                  totalPrice: Number(i.total_price) || 0,
-                  productId: i.product_id,
-                }));
-              return items.length ? { ...o, items } : o;
-            })
-          );
-        });
-      }
     });
   }, []);
 
@@ -138,9 +106,7 @@ export default function AdminReportsPage() {
       orders.filter(
         (o) =>
           inPeriod(o.createdAt, effectivePeriod, customStart, customEnd) &&
-          (originFilter === "all" ||
-            (originFilter === "catalogo" && o.source === "delivery") ||
-            (originFilter === "loja" && o.source === "loja"))
+          (originFilter === "all" || o.originKey === originFilter)
       ),
     [orders, effectivePeriod, customStart, customEnd, originFilter]
   );
@@ -358,7 +324,8 @@ export default function AdminReportsPage() {
                 {[
                   { value: "all", label: "Todas" },
                   { value: "catalogo", label: "Catálogo" },
-                  { value: "loja", label: "Loja" },
+                  { value: "painel", label: "Painel Lojista" },
+                  { value: "whatsapp", label: "WhatsApp" },
                 ].map((o) => (
                   <Button
                     key={o.value}
@@ -764,8 +731,7 @@ export default function AdminReportsPage() {
 
       <p className="text-xs text-muted-foreground">
         Os pedidos do delivery são os salvos neste navegador; em outro
-        aparelho, os números do delivery podem diferir. Pagamentos e
-        origem consideram pedidos do delivery e da loja no período.
+        aparelho, os números do delivery podem diferir.
       </p>
     </div>
   );
