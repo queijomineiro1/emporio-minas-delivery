@@ -1,4 +1,10 @@
-// Ver Pedidos — gerenciamento de pedidos do delivery.
+// Ver Pedidos — gerenciamento de pedidos do delivery. Alerta de pedido
+// novo, no modelo do delivery digital: a lista verifica pedidos a
+// cada 30 s (respeitando o toggle de atualização automática); quando
+// chega um pedido novo, a linha fica destacada e piscando em dourado
+// com o selo NOVO e toca um bipe (Web Audio API, sem arquivo externo),
+// respeitando os toggles de som e notificação das Definições da tela.
+// O destaque some ao abrir o pedido ou mudar o status.
 //
 // Estrutura replicada do painel lojista observado ao vivo em
 // 03/12/2026: uma só tabela CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL /
@@ -18,12 +24,12 @@
 // neste painel. Status canônicos, um valor por rótulo: Aceito,
 // Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue
 // & Pago, Cancelado, Excluído — nenhum repetido no filtro nem no seletor.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
   RefreshCw, List, LayoutGrid, Settings2, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2, XCircle,
-  Hourglass, Bike, BadgeCheck, SlidersHorizontal,
+  Hourglass, Bike, BadgeCheck, SlidersHorizontal, Volume2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -126,8 +132,76 @@ export default function AdminOrdersPage() {
 
   const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
 
+  // Alerta de pedido novo (piscar + som), no modelo do delivery digital.
+  // Códigos já vistos nesta sessão do painel ficam em seenCodesRef; um
+  // pedido é "novo" quando seu código aparece pela primeira vez depois
+  // do painel aberto. O destaque some ao abrir o pedido ou mudar o
+  // status. O som respeita os toggles "Som de notificação" e
+  // "Notificação de novos pedidos" das Definições desta tela.
+  const seenCodesRef = useRef<Set<string> | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const [newOrderCodes, setNewOrderCodes] = useState<string[]>([]);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  // Bipe de alerta com Web Audio API: dois bipes (lá e si), sem arquivo
+  // externo e sem asset no build. O navegador só deixa o som tocar
+  // depois que o usuário já interagiu com a página (um clique qualquer);
+  // antes disso o contexto fica suspenso e o destaque visual continua.
+  const playAlertSound = () => {
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new AC();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") void ctx.resume();
+      [880, 1174.66].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.22;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.22);
+      });
+    } catch {
+      // Sem áudio neste navegador: o destaque visual continua.
+    }
+  };
+
+  const clearNew = (code: string) => {
+    setNewOrderCodes((prev) => prev.filter((c) => c !== code));
+  };
+
   const reload = () => {
-    setDeliveryOrders(loadDeliveryOrders());
+    const orders = loadDeliveryOrders();
+    const seen = seenCodesRef.current;
+    if (!seen) {
+      // Primeira carga da sessão: só marca os códigos como vistos,
+      // sem alertar. Só pedidos que chegam DEPOIS disparam o alerta.
+      seenCodesRef.current = new Set(orders.map((o) => o.code));
+    } else {
+      const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Aceito");
+      for (const o of orders) seen.add(o.code);
+      if (fresh.length > 0) {
+        setNewOrderCodes((prev) => Array.from(new Set([...prev, ...fresh.map((o) => o.code)])));
+        const s = settingsRef.current;
+        if (s.notifyNew) {
+          toast({
+            title: fresh.length === 1 ? "Novo pedido!" : `${fresh.length} novos pedidos!`,
+            description: fresh.map((o) => o.code).join(", "),
+          });
+          if (s.sound) playAlertSound();
+        }
+      }
+    }
+    setDeliveryOrders(orders);
   };
 
   useEffect(() => {
@@ -184,6 +258,7 @@ export default function AdminOrdersPage() {
 
   const handleStatusChange = (row: UnifiedOrder, newStatus: string) => {
     const status = newStatus as DeliveryOrderStatus;
+    clearNew(row.code);
     updateDeliveryOrderStatus(row.code, status);
     setDeliveryOrders((prev) =>
       prev.map((o) => (o.code === row.code ? { ...o, status } : o))
@@ -194,6 +269,7 @@ export default function AdminOrdersPage() {
 
   const handleDelete = (row: UnifiedOrder) => {
     if (!confirm(`Excluir o pedido ${row.code}? Ele ficará com o status Excluído.`)) return;
+    clearNew(row.code);
     deleteDeliveryOrder(row.code);
     setDeliveryOrders((prev) =>
       prev.map((o) => (o.code === row.code ? { ...o, status: "Excluído" as DeliveryOrderStatus } : o))
@@ -215,6 +291,7 @@ export default function AdminOrdersPage() {
   };
 
   const openRowDetail = (row: UnifiedOrder) => {
+    clearNew(row.code);
     if (row.deliveryOrder) setDeliveryDetail(row.deliveryOrder);
   };
 
@@ -476,11 +553,16 @@ export default function AdminOrdersPage() {
             <p className="text-sm text-muted-foreground col-span-full py-8 text-center">Nenhum pedido encontrado.</p>
           )}
           {pageRows.map((row) => (
-            <Card key={row.key}>
+            <Card key={row.key} className={newOrderCodes.includes(row.code) ? "order-new-blink" : undefined}>
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-sm font-bold">{row.code}</p>
+                    <p className="font-mono text-sm font-bold">
+                      {row.code}
+                      {newOrderCodes.includes(row.code) && (
+                        <Badge className="ml-2 bg-[#C98D1B] text-white hover:bg-[#C98D1B]">NOVO</Badge>
+                      )}
+                    </p>
                     <p className="text-xs text-muted-foreground">{fmtDateTime(row.createdAt)} · {row.origin}</p>
                   </div>
                   {renderStatusSelect(row)}
@@ -524,8 +606,13 @@ export default function AdminOrdersPage() {
                   </TableRow>
                 )}
                 {pageRows.map((row) => (
-                  <TableRow key={row.key}>
-                    <TableCell className="font-mono text-sm font-medium">{row.code}</TableCell>
+                  <TableRow key={row.key} className={newOrderCodes.includes(row.code) ? "order-new-blink" : undefined}>
+                    <TableCell className="font-mono text-sm font-medium">
+                      {row.code}
+                      {newOrderCodes.includes(row.code) && (
+                        <Badge className="ml-2 bg-[#C98D1B] text-white hover:bg-[#C98D1B]">NOVO</Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="text-sm whitespace-nowrap">{fmtDateTime(row.createdAt)}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{row.origin}</Badge>
@@ -577,7 +664,11 @@ export default function AdminOrdersPage() {
       </div>
       <p className="text-xs text-muted-foreground text-center">
         Só pedidos do delivery, salvos neste navegador. A mudança de
-        status não vai ao Supabase nem à impressora.
+        status não vai ao Supabase nem à impressora. O alerta de pedido
+        novo (destaque piscando + som) só dispara para pedidos feitos
+        neste mesmo navegador, com o painel aberto — um pedido feito no
+        celular do cliente não aparece nem apita aqui até os pedidos
+        irem para o Supabase.
       </p>
 
       {/* Detalhe do pedido do delivery (origem: este navegador) */}
@@ -760,9 +851,32 @@ export default function AdminOrdersPage() {
               <Switch checked={settings.sound} onCheckedChange={(v) => saveSettings({ sound: v })} />
             </div>
             <div className="flex items-center justify-between gap-3">
+              <Label>Testar o som do alerta</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  playAlertSound();
+                  toast({
+                    title: "Som de teste tocado",
+                    description: settings.sound
+                      ? "Se não ouviu, verifique o volume do aparelho."
+                      : "O som do alerta está desligado acima: o alerta automático não vai tocar.",
+                  });
+                }}
+              >
+                <Volume2 className="h-4 w-4 mr-1.5" /> Testar som
+              </Button>
+            </div>
+            <div className="flex items-center justify-between gap-3">
               <Label>Notificação de novos pedidos</Label>
               <Switch checked={settings.notifyNew} onCheckedChange={(v) => saveSettings({ notifyNew: v })} />
             </div>
+            <p className="text-xs text-muted-foreground">
+              O som só toca depois que você já clicou em algum lugar da
+              página (regra do navegador). O alerta só dispara para
+              pedidos feitos neste mesmo navegador, com o painel aberto.
+            </p>
             <p className="text-xs text-muted-foreground">
               As preferências ficam salvas neste navegador.
             </p>

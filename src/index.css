@@ -144,3 +144,13 @@
     @apply flex flex-col items-center gap-2 px-4 py-3 rounded-2xl bg-card hover:bg-muted transition-colors cursor-pointer min-w-[80px];
   }
 }
+
+/* Alerta de pedido novo em Ver Pedidos: a linha do pedido pisca em
+   dourado suave até ser aberta ou ter o status mudado. */
+@keyframes order-new-blink {
+  0%, 100% { background-color: rgba(201, 141, 27, 0.08); }
+  50% { background-color: rgba(201, 141, 27, 0.28); }
+}
+.order-new-blink {
+  animation: order-new-blink 1.2s ease-in-out infinite;
+}
