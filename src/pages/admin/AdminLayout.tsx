@@ -37,29 +37,14 @@ export default function AdminLayout() {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path.includes("dashboard")) return "Dashboard";
-    if (path.includes("paginas/nossa-historia")) return "Página Nossa História";
-    if (path.includes("marketplaces/links")) return "Links de Produtos";
-    if (path.includes("marketplaces/cupons")) return "Cupons de Afiliado";
-    if (path.includes("marketplaces/cliques")) return "Relatórios de Cliques";
-    if (path.includes("pagamentos/metodos")) return "Métodos de Pagamento";
-    if (path.includes("pagamentos/mercado-pago")) return "Mercado Pago";
-    if (path.includes("pagamentos/transacoes")) return "Transações";
-    if (path.includes("entregas/metodos")) return "Métodos de Entrega";
-    if (path.includes("entregas/melhor-envio")) return "Melhor Envio";
     if (path.includes("definicoes")) return "Definições";
-    if (path.includes("entregas/delivery")) return "Definições";
-    if (path.includes("entregas/regras")) return "Faixas e Regras";
     if (path.includes("produtos/categorias")) return "Categorias";
     if (path.includes("produtos/estoque")) return "Estoque";
     if (path.includes("produtos")) return "Produtos";
     if (path.includes("pedidos")) return "Pedidos";
     if (path.includes("clientes")) return "Clientes";
     if (path.includes("cupons")) return "Cupons";
-    if (path.includes("uai-coin")) return "Uai Coin";
-    if (path.includes("marketing")) return "Marketing";
-    if (path.includes("emails")) return "Emails";
     if (path.includes("relatorios")) return "Relatórios";
-    if (path.includes("configuracoes")) return "Configurações";
     return "Painel Admin";
   };
 

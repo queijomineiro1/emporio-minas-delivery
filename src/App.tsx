@@ -37,27 +37,10 @@ import AdminProductsPage from "./pages/admin/AdminProductsPage";
 import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
 import AdminStockPage from "./pages/admin/AdminStockPage";
 import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
-import AdminKDSPage from "./pages/admin/AdminKDSPage";
 import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
 import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
-import AdminUaiCoinPage from "./pages/admin/AdminUaiCoinPage";
-import AdminMarketingPage from "./pages/admin/AdminMarketingPage";
 import AdminReportsPage from "./pages/admin/AdminReportsPage";
-import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
-import AdminMarketplaceLinksPage from "./pages/admin/AdminMarketplaceLinksPage";
-import AdminMarketplaceCouponsPage from "./pages/admin/AdminMarketplaceCouponsPage";
-import AdminMarketplaceClicksPage from "./pages/admin/AdminMarketplaceClicksPage";
-import AdminPaymentMethodsPage from "./pages/admin/AdminPaymentMethodsPage";
-import AdminMercadoPagoPage from "./pages/admin/AdminMercadoPagoPage";
-import AdminTransactionsPage from "./pages/admin/AdminTransactionsPage";
-import AdminShippingMethodsPage from "./pages/admin/AdminShippingMethodsPage";
-import AdminMelhorEnvioPage from "./pages/admin/AdminMelhorEnvioPage";
-import AdminShippingRulesPage from "./pages/admin/AdminShippingRulesPage";
-import AdminDeliverySettingsPage from "./pages/admin/AdminDeliverySettingsPage";
 import AdminDefinitionsPage from "./pages/admin/AdminDefinitionsPage";
-import AdminEmailsPage from "./pages/admin/AdminEmailsPage";
-import AdminEmailTemplateEditPage from "./pages/admin/AdminEmailTemplateEditPage";
-import AdminNossaHistoriaPage from "./pages/admin/AdminNossaHistoriaPage";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -112,26 +95,9 @@ const App = () => (
               <Route path="produtos/estoque" element={<AdminStockPage />} />
               <Route path="pedidos" element={<AdminOrdersPage />} />
               <Route path="definicoes" element={<AdminDefinitionsPage />} />
-              <Route path="kds" element={<AdminKDSPage />} />
               <Route path="clientes" element={<AdminCustomersPage />} />
               <Route path="cupons" element={<AdminCouponsPage />} />
-              <Route path="uai-coin" element={<AdminUaiCoinPage />} />
-              <Route path="marketing" element={<AdminMarketingPage />} />
-              <Route path="paginas/nossa-historia" element={<AdminNossaHistoriaPage />} />
-              <Route path="emails" element={<AdminEmailsPage />} />
-              <Route path="emails/:type" element={<AdminEmailTemplateEditPage />} />
               <Route path="relatorios" element={<AdminReportsPage />} />
-              <Route path="configuracoes" element={<AdminSettingsPage />} />
-              <Route path="marketplaces/links" element={<AdminMarketplaceLinksPage />} />
-              <Route path="marketplaces/cupons" element={<AdminMarketplaceCouponsPage />} />
-              <Route path="marketplaces/cliques" element={<AdminMarketplaceClicksPage />} />
-              <Route path="pagamentos/metodos" element={<AdminPaymentMethodsPage />} />
-              <Route path="pagamentos/mercado-pago" element={<AdminMercadoPagoPage />} />
-              <Route path="pagamentos/transacoes" element={<AdminTransactionsPage />} />
-              <Route path="entregas/metodos" element={<AdminShippingMethodsPage />} />
-              <Route path="entregas/melhor-envio" element={<AdminMelhorEnvioPage />} />
-              <Route path="entregas/regras" element={<AdminShippingRulesPage />} />
-              <Route path="entregas/delivery" element={<AdminDeliverySettingsPage />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

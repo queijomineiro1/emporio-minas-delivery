@@ -894,7 +894,7 @@ export default function AdminDefinitionsPage() {
       </div>
       <p className="text-xs text-muted-foreground">
         Salvo neste navegador. A antiga página "Configurações do Delivery"
-        (/painel/admin/entregas/delivery) agora abre estas Definições.
+        foi incorporada a estas Definições.
       </p>
     </div>
   );
