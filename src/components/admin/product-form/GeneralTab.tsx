@@ -2,14 +2,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown, Sparkles, Loader2, FileText, Image as ImageIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ProductFormData, ValidationErrors } from "./types";
 import { improveProductDescription } from "@/services/aiService";
+import { uploadProductImage } from "@/lib/uploadImage";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 
@@ -24,6 +27,16 @@ function FieldError({ error }: { error?: string }) {
   return <p className="text-xs text-destructive mt-1">{error}</p>;
 }
 
+const OFFER_DAYS: Array<{ key: string; label: string }> = [
+  { key: "dom", label: "Dom" },
+  { key: "seg", label: "Seg" },
+  { key: "ter", label: "Ter" },
+  { key: "qua", label: "Qua" },
+  { key: "qui", label: "Qui" },
+  { key: "sex", label: "Sex" },
+  { key: "sab", label: "Sáb" },
+];
+
 function RequiredLabel({ children }: { children: React.ReactNode }) {
   return <Label>{children} <span className="text-destructive">*</span></Label>;
 }
@@ -32,6 +45,30 @@ export function GeneralTab({ form, onChange, errors }: Props) {
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [generatingDesc, setGeneratingDesc] = useState(false);
   const { toast } = useToast();
+  const offerImageInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingOfferImage, setUploadingOfferImage] = useState(false);
+
+  // Imagem da oferta: envia para o mesmo bucket de imagens de
+  // produto e guarda a URL pública no cadastro.
+  const handleOfferImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingOfferImage(true);
+    try {
+      const url = await uploadProductImage(file);
+      onChange({ offer_image_url: url });
+      toast({ title: "Imagem da oferta enviada!" });
+    } catch (err: any) {
+      toast({
+        title: "Erro no upload",
+        description: err?.message || "Não foi possível enviar a imagem.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingOfferImage(false);
+    }
+  };
 
   const handleGenerateDescription = async (mode: "text" | "name" | "image") => {
     setGeneratingDesc(true);
@@ -158,17 +195,61 @@ export function GeneralTab({ form, onChange, errors }: Props) {
           <Input type="number" step="0.01" value={form.sale_price} onChange={(e) => onChange({ sale_price: e.target.value })} placeholder="Deixe vazio se não houver promoção" />
         </div>
       </div>
-      {form.sale_price && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Início da promoção</Label>
-            <Input type="date" value={form.sale_start} onChange={(e) => onChange({ sale_start: e.target.value })} />
-          </div>
-          <div className="space-y-2">
-            <Label>Fim da promoção</Label>
-            <Input type="date" value={form.sale_end} onChange={(e) => onChange({ sale_end: e.target.value })} />
-          </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Preço de custo (R$)</Label>
+          <Input type="number" step="0.01" value={form.cost_price} onChange={(e) => onChange({ cost_price: e.target.value })} placeholder="Só para o painel, não aparece na vitrine" />
         </div>
+        <div className="space-y-2">
+          <Label>Tempo de preparo (min)</Label>
+          <Input type="number" value={form.prep_time_minutes} onChange={(e) => onChange({ prep_time_minutes: e.target.value })} placeholder="Ex.: 30" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>Peso/volume (como está no cadastro)</Label>
+        <Input value={form.weight} onChange={(e) => onChange({ weight: e.target.value })} placeholder="Ex.: 620g, 720ml, 600" />
+        <p className="text-xs text-muted-foreground">
+          Digite exatamente como aparece no cadastro, com a unidade quando
+          houver (g, ml) ou sem unidade quando o cadastro não tiver — ex.:
+          600, 620g, 400g, 550g, 520g, 100g, 720ml, 750ml.
+        </p>
+      </div>
+
+      {form.sale_price && (
+        <>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Início da promoção</Label>
+              <Input type="date" value={form.sale_start} onChange={(e) => onChange({ sale_start: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>Fim da promoção</Label>
+              <Input type="date" value={form.sale_end} onChange={(e) => onChange({ sale_end: e.target.value })} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Dias da oferta</Label>
+            <div className="flex flex-wrap gap-2">
+              {OFFER_DAYS.map((day) => {
+                const selected = form.offer_days.split(",").filter(Boolean).includes(day.key);
+                return (
+                  <label key={day.key} className="flex items-center gap-1.5 cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted/50">
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={(v) => {
+                        const days = form.offer_days.split(",").filter(Boolean);
+                        const next = v ? [...days, day.key] : days.filter((d) => d !== day.key);
+                        onChange({ offer_days: next.join(",") });
+                      }}
+                    />
+                    {day.label}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">Dias em que o preço da oferta vale. Vazio = todos os dias.</p>
+          </div>
+        </>
       )}
 
       {/* Tipo */}
@@ -247,6 +328,103 @@ export function GeneralTab({ form, onChange, errors }: Props) {
           </div>
         </CollapsibleContent>
       </Collapsible>
+
+      {/* Promoções — no modelo do painel lojista: só o interruptor
+          Oferta e, ao ligar, o preço da oferta e a imagem da oferta.
+          Sem % de desconto, datas ou dias da semana. */}
+      <div className="space-y-1.5 pt-2">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Promoções</h3>
+        <Separator />
+      </div>
+      <div className="space-y-4">
+        <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-muted/50 transition-colors">
+          <Switch checked={form.is_offer} onCheckedChange={(v) => onChange({ is_offer: !!v })} />
+          <div>
+            <span className="text-sm font-medium">Oferta</span>
+            <p className="text-xs text-muted-foreground">
+              Produto em oferta: aparece no pop-up "Ofertas Imperdíveis" da
+              vitrine e com os dois preços no cardápio.
+            </p>
+          </div>
+        </label>
+        {form.is_offer && (
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Preço da oferta (R$)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={form.sale_price}
+                onChange={(e) => onChange({ sale_price: e.target.value })}
+                placeholder="Ex.: 3,00"
+              />
+              <p className="text-xs text-muted-foreground">
+                É o mesmo preço promocional da seção Preços: precisa ser
+                menor que o preço normal para a oferta aparecer.
+              </p>
+              {form.sale_price && form.price && Number(form.sale_price) >= Number(form.price) && (
+                <p className="text-xs text-destructive">
+                  O preço da oferta precisa ser menor que o preço normal.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Imagem da Oferta (370 x 220)</Label>
+              <div className="flex items-start gap-3">
+                <div className="w-[120px] h-[72px] rounded-lg overflow-hidden border border-border bg-muted flex items-center justify-center shrink-0">
+                  {form.offer_image_url || form.image_url ? (
+                    <img
+                      src={form.offer_image_url || form.image_url}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <input
+                    ref={offerImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleOfferImageFile}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => offerImageInputRef.current?.click()}
+                    disabled={uploadingOfferImage}
+                  >
+                    {uploadingOfferImage ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Enviando…
+                      </>
+                    ) : (
+                      "SELECIONAR"
+                    )}
+                  </Button>
+                  {form.offer_image_url && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onChange({ offer_image_url: "" })}
+                    >
+                      Usar foto do produto
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Opcional. Sem imagem própria, o pop-up usa a foto do produto.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+

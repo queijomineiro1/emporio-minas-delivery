@@ -1,0 +1,292 @@
+# Empório Minas Delivery, primeira versão (v1)
+
+Esta é a cópia do e-commerce adaptada para delivery, no repositório
+`queijomineiro1/emporio-minas-delivery`. O repositório original
+`queijomineiro1/minas-gostinho-express` continua intacto como e-commerce
+e não foi alterado por esta versão.
+
+## O que a v1 faz
+
+- Modo Entrega ou Retirada no local, com seletor no topo da página, no
+  carrinho e no checkout do delivery. O modo fica salvo no navegador.
+  Na retirada não há taxa de entrega nem campo de endereço.
+- Produto com quantidade e observação do item, na página do produto e
+  editável no carrinho. Os produtos, pesos e preços continuam os do
+  catálogo existente. Nenhum produto, preço ou peso foi inventado.
+- Carrinho com quantidade, remoção, observação por item, campo de
+  cupom (reutiliza os cupons já cadastrados no Supabase), subtotal,
+  taxa de entrega e total.
+- Checkout do delivery em `/delivery/checkout`, sem login e sem CPF:
+  nome, telefone com validação, observação do pedido, opção de enviar
+  no WhatsApp, agendamento com data e hora, endereço só na entrega e
+  pagamento em Dinheiro (com campo de troco), Cartão na maquininha ou
+  Online.
+- Confirmação em `/delivery/sucesso`: pedido com status Aceito, resumo
+  completo, botão para enviar o pedido no WhatsApp e botão para copiar
+  o texto do pedido. Nenhum envio é feito automaticamente.
+- O pedido do delivery fica salvo neste navegador (localStorage), com
+  status Aceito, para consulta na tela de sucesso. Ele ainda não vai
+  para a tabela de pedidos do Supabase nem para o painel de pedidos
+  do admin. Veja "O que a v1 não faz".
+- Identidade visual mantida: vídeo do Hero, logo da vaquinha, fundo
+  creme, títulos serifados e botões dourados e vermelhos. O checkout
+  antigo do e-commerce (`/checkout`, com login, CPF, frete por CEP e
+  Mercado Pago) não foi reescrito e continua disponível.
+
+## Produtos de teste (SOMENTE TESTE)
+
+13 produtos vistos no site https://emporiominas300.com.br/ em
+30/11/2026, somente leitura, sem compra, com os preços e pesos
+exibidos no site naquela data. Eles ficam em
+`src/data/deliveryTestProducts.ts`, marcados como TESTE, e só
+aparecem quando a consulta de produtos ao Supabase retorna erro ou
+retorna vazia (fallback em `src/services/productsService.ts`). Se o
+Supabase tiver produtos, os produtos do Supabase são usados. Nada
+foi inserido no banco de dados, que continua sendo o banco
+compartilhado com o e-commerce original. As fotos são
+`/placeholder.svg` até as fotos reais serem ligadas, e o estoque é
+um valor de teste.
+
+- Queijos: Queijo Capelavelha Artesanal da Serra (peso "600", sem
+  unidade visível no site, R$ 200,00 por R$ 179,90), Queijo Minas
+  Artesanal Canastra (620g, R$ 93,00 por R$ 58,00), Trança
+  Tradicional de Queijo (400g, R$ 59,00 por R$ 38,00) e Queijo
+  Artesanal de Alagoa Tradicional – Sítio Pinheirinho (550g,
+  R$ 130,00 por R$ 87,00).
+- Doces: Fondant de Leite em Tabletes Tenére (500g, R$ 38,00 por
+  R$ 25,99), Doce de Leite Viçosa Tradicional (400g, R$ 58,00 por
+  R$ 39,90) e Cocada em Tabletes Tenére (500g, R$ 38,00 por
+  R$ 25,99).
+- Charcutaria: Picanha Temperada Cozida e Defumada Sullatto (520g,
+  R$ 89,90 por R$ 55,00), Salame Tipo Italiano Fatiado – Vila
+  Caipira (100g, R$ 32,00 por R$ 19,90) e Copa Fatiada Juliatto
+  (100g, R$ 35,00 por R$ 21,90).
+- Cachaças: Cachaça Vale da Canastra 720ml – Embalagem de Palha
+  (720ml, R$ 210,00 por R$ 129,90), Cachaça Vale da Canastra 720ml
+  – Filtrada no Carvão Vegetal (720ml, R$ 120,00 por R$ 89,90) e
+  Cachaça Vale da Canastra Original 750ml (750ml, R$ 190,00 por
+  R$ 119,90).
+
+`supabase/seed-delivery-test-products.sql` tem os mesmos 13 produtos
+em INSERTs, só para um futuro projeto Supabase separado do delivery.
+NÃO EXECUTAR contra o banco da loja original. O arquivo não foi
+executado em nenhum banco de dados.
+
+## Configurações de teste aplicadas (30/11/2026)
+
+Valores pedidos pelo Cristiano só para os testes, em
+`src/config/delivery.ts`:
+
+- Horário: "Aberto 24 horas". Nenhum horário foi encontrado no site.
+- Taxa de entrega: R$ 5,00. A partir de R$ 150,00 de subtotal a
+  entrega fica grátis, regra já usada no carrinho do e-commerce e
+  mantida aqui. Na retirada não há taxa.
+- Pedido mínimo: R$ 20,00. Verificado no checkout do delivery e
+  avisado no carrinho, que desabilita o botão Finalizar Pedido
+  abaixo do mínimo.
+- Área de entrega: "Brasília inteiro".
+- Endereço de retirada: "SQSW 300, Projeção 01, Setor Sudoeste,
+  Brasília, DF, CEP 70673-020", valor informado pelo Cristiano em
+  30/11/2026. Ele é o padrão em `src/config/delivery.ts` e pode ser
+  alterado no painel do admin, sem editar código. Veja
+  "Configurações editáveis no painel" abaixo.
+- WhatsApp de pedidos: número pessoal do Cristiano, só para os
+  testes. Ele não é o número da loja e precisa ser substituído
+  pelo número da loja antes de ir ao ar. O número completo está
+  só em `src/config/delivery.ts`, com comentário de teste, e não é
+  divulgado como número da loja neste README.
+- Impressora: segue sem integração. Só o TODO em
+  `src/config/delivery.ts`.
+
+## Configurações editáveis no painel
+
+As configurações do delivery (endereço de retirada, CEP, cidade e
+estado, horário, taxa de entrega, frete grátis acima de, pedido
+mínimo, área de entrega e número do WhatsApp de pedidos) são
+editáveis no painel do admin, em
+`/painel/admin/definicoes` (menu Definições, com as abas Geral,
+Endereço, Opções de Entrega, Horário de Funcionamento, Redes
+Sociais e Formas de Pagamento). A rota antiga
+`/painel/admin/entregas/delivery` redireciona para cá. A página salva no navegador, na
+chave de localStorage `emporio-delivery-settings`, e as telas da
+loja passam a usar os valores salvos na hora, sem editar código.
+O botão "Restaurar padrões de teste" volta aos padrões de
+`src/config/delivery.ts`. Nada é salvo no Supabase ainda: ao
+limpar os dados do navegador, as configurações voltam aos padrões.
+
+## Prévia no GitHub Pages (ainda não habilitada)
+
+`.github/workflows/pages.yml` faz o build do Vite (Node 20,
+`npm ci --legacy-peer-deps` e `npm run build`) e publica a pasta
+`dist` no GitHub Pages, somente em push na branch `delivery-v1`.
+O Pages ainda NÃO foi habilitado nas configurações do repositório
+e nenhum link de prévia existe ainda: o link será habilitado
+depois, em outra etapa. O domínio final fica com o Cristiano no
+Antigravity. O workflow de FTP da Hostinger (`deploy.yml`) não
+foi alterado.
+
+## Arquivos criados ou alterados
+
+Criados (v1 + testes):
+
+- `src/config/delivery.ts`: todas as configurações do delivery em um
+  só lugar, com os padrões de teste pedidos pelo Cristiano e o
+  endereço de retirada informado por ele em 30/11/2026. Inclui
+  carregar, salvar, validar e restaurar as configurações salvas
+  no painel do admin (chave `emporio-delivery-settings`).
+- `src/pages/admin/AdminDeliverySettingsPage.tsx`: página de
+  Definições no painel do admin, rota
+  `/painel/admin/definicoes`, com os campos editáveis e
+  validação de CEP, taxa e pedido mínimo.
+- `src/data/deliveryTestProducts.ts`: catálogo de teste com os 13
+  produtos do site, usado só como fallback quando o Supabase
+  retorna erro ou vazio.
+- `supabase/seed-delivery-test-products.sql`: INSERTs dos mesmos
+  13 produtos, só para um futuro Supabase separado do delivery.
+  Não executar contra o banco da loja original.
+- `src/contexts/DeliveryContext.tsx`: modo Entrega ou Retirada.
+- `src/lib/deliveryOrder.ts`: validação de telefone e de agendamento,
+  texto do pedido para o WhatsApp, link do WhatsApp e salvamento local
+  do pedido.
+- `src/components/DeliveryModeToggle.tsx`: seletor de modo do delivery.
+- `src/pages/DeliveryCheckoutPage.tsx`: checkout do delivery.
+- `src/pages/DeliverySuccessPage.tsx`: confirmação do pedido.
+- `README-DELIVERY.md`: este arquivo.
+
+Alterados, com edições mínimas:
+
+- `src/types/index.ts`: `CartItem` ganhou `observation`.
+- `src/contexts/CartContext.tsx`: `addItem` aceita observação e
+  `setItemObservation` edita a observação de um item.
+- `src/components/product/ProductHero.tsx`: campo de observação do item.
+- `src/pages/ProductDetail.tsx`: observação vai para o carrinho e para
+  o modal de confirmação.
+- `src/components/AddToCartModal.tsx`: mostra a observação, quando há.
+- `src/components/Header.tsx`: barra do delivery com o seletor de modo.
+- `src/pages/CartPage.tsx`: seletor de modo, taxa de entrega, cupom,
+  observação por item, aviso de pedido mínimo com o botão
+  desabilitado abaixo do mínimo e botão Finalizar Pedido para o
+  checkout do delivery.
+- `src/pages/DeliveryCheckoutPage.tsx`: frase desatualizada sobre a
+  taxa removida. O restante do checkout não mudou.
+- `src/services/productsService.ts`: fallback de teste para o
+  catálogo local quando o Supabase retorna erro ou vazio. Com
+  produtos no Supabase, nada muda.
+- `src/App.tsx`: `DeliveryProvider` e as rotas `/delivery/checkout` e
+  `/delivery/sucesso`.
+- `index.html`: título da aba passa a ser Empório Minas Delivery.
+
+Não alterados: `src/components/HeroSection.tsx`, o vídeo
+`public/videos/video-hero2.mp4`, a logo, as funções do Mercado Pago
+em `supabase/functions/` e o checkout antigo do e-commerce.
+
+## Pendências a confirmar com o Cristiano
+
+1. Endereço completo de retirada: agora é o valor informado pelo
+   Cristiano em 30/11/2026 (SQSW 300, Projeção 01, Setor Sudoeste,
+   Brasília, DF, CEP 70673-020) e pode ser alterado no painel do
+   admin, em `/painel/admin/definicoes`.
+2. Número do WhatsApp da loja, para substituir o número de teste
+   em `src/config/delivery.ts` antes de ir ao ar.
+3. Impressora. Modelo e conexão ainda não informados. Nenhuma
+   integração foi implementada. Há um TODO em
+   `src/config/delivery.ts`.
+4. Cashback e UaiCoin. O resgate de UaiCoin do checkout antigo depende
+   de login e não foi levado para o checkout do delivery. Decidir se
+   o delivery usa UaiCoin, cashback ou nenhum dos dois, e com quais
+   regras.
+5. Confirmar se os valores de teste (24 horas, taxa de R$ 5,00,
+   pedido mínimo de R$ 20,00 e área "Brasília inteiro") valem
+   também para ir ao ar, ou se mudam.
+
+## Mercado Pago
+
+Nada foi conectado ou configurado na v1. O pagamento Online aparece no
+checkout do delivery, mas concluir com ele está bloqueado, com aviso
+na tela. A conexão com o Mercado Pago será feita com a cliente, como
+combinado, e a configuração fica no banco de dados novo do delivery,
+não neste repositório. As funções existentes do Mercado Pago não
+foram alteradas e nenhum segredo foi colocado no código.
+
+## O que a v1 não faz
+
+- Não envia o pedido para o Supabase, para o painel de pedidos do
+  admin, para a impressora ou para o WhatsApp de forma automática.
+- Não calcula frete por CEP e não usa o Melhor Envio. O endereço da
+  entrega é só texto no pedido, para a loja conferir.
+- Pedidos continuam só no navegador (localStorage), com status Aceito,
+  e o pagamento Online continua bloqueado, com aviso na tela.
+- Não tem área de planos, área de API, nem código multi-loja. É só
+  Empório Minas, um único delivery.
+- Não faz deploy nem publica nada. Nada vai ao ar sem o OK do Cristiano.
+
+## Como rodar
+
+```bash
+npm install
+npm run dev
+npm run build
+```
+
+Rotas novas: `/delivery/checkout` e `/delivery/sucesso`.
+Branch da v1: `delivery-v1`, em pull request para `main`, sem merge.
+
+## Prévia no GitHub Pages (subcaminho)
+
+A prévia é servida em `https://queijomineiro1.github.io/emporio-minas-delivery/`,
+ou seja, num subcaminho, e não na raiz do domínio. Por isso o build da
+prévia PRECISA usar a flag de base:
+
+```bash
+npm run build -- --base=/emporio-minas-delivery/
+```
+
+O deploy no domínio correto, na raiz, DEVE usar o build normal, sem
+essa flag:
+
+```bash
+npm run build
+```
+
+O código já usa `import.meta.env.BASE_URL` no roteador (`basename` do
+`BrowserRouter`) e nos caminhos de arquivos públicos (vídeo do Hero,
+poster, placeholder), então funciona nos dois casos sem mudar o
+`vite.config.ts`.
+
+## Verificação
+
+- Conferidas as importações novas contra os arquivos existentes no
+  repositório (componentes de interface, contextos, máscaras e
+  configuração).
+- Verificação de sintaxe dos arquivos novos e alterados com esbuild.
+- O build completo (`npm run build`) e o typecheck (`tsc`) NÃO foram
+  executados nesta entrega, porque a cópia local completa do
+  repositório não foi montada aqui. A v1 não deve ser tratada como
+  verificada em execução até o Cristiano rodar `npm run build` na
+  branch `delivery-v1` ou no pull request.
+
+## Ajustes de 03/12/2026 — painel exclusivo do delivery
+- **Status canônicos (8, sem repetição):** Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue & Pago, Cancelado, Excluído. A causa da duplicação era dupla: o seletor da linha usava `STORE_STATUS_OPTIONS` (4 valores crus da loja — pending, pending_payment, paid, confirmed — todos com o rótulo "Aceito") e existia um status avulso "Entregue" além dos dois "Entregue & ...". Corrigido na raiz (`src/lib/deliveryOrder.ts` e `src/lib/adminOrders.ts`): não existe mais "Entregue" avulso (pedidos salvos assim migram para "Entregue & Pago") e não existe mais mapa de status da loja. Na lista, os dois "Entregue" aparecem só como "Entregue"; no menu de opções aparece o nome completo de cada um.
+- **KDS removido:** sem item no menu, sem rota `/painel/admin/kds` e sem botão "Monitor" em Ver Pedidos. O arquivo `src/pages/admin/AdminKDSPage.tsx` ficou órfão no repositório (sem import), para excluir numa limpeza futura.
+- **Seção "Loja (e-commerce)" removida:** sem Páginas do Site, Marketplaces, Uai Coin, Marketing, Emails, Configurações, Entregas e Pagamentos do e-commerce no menu e sem as rotas. O painel mostra SÓ pedidos do delivery (origem Catálogo, Painel Lojista ou WhatsApp). Produtos, Categorias e Estoque ficam, porque o catálogo do delivery é o mesmo do Supabase e a vitrine lê dele. Cupons ficam e continuam na mesma tabela `coupons` que o checkout do delivery valida.
+- **Clientes automáticos:** a tela de Clientes é montada só a partir dos pedidos do delivery salvos neste navegador (identificados por telefone, ou por nome quando não há telefone). Cada pedido novo cria/atualiza o cliente com nº de pedidos, total gasto, último pedido e ticket médio. Sem cadastro manual, sem e-mail inventado (mostra "—") e sem data de cadastro inventada (mostra a data do primeiro pedido).
+
+## Alerta de pedido novo (piscar + som) — 03/12/2026
+- **O que existe em Ver Pedidos:** a lista verifica pedidos novos a cada 30 s (respeita o toggle de atualização automática das Definições da tela; 0 = desligado). Quando chega um pedido novo (código que ainda não foi visto nesta sessão do painel, com status Aceito), a linha dele fica destacada e piscando em dourado suave com o selo NOVO, aparece o aviso "Novo pedido!" e toca o som de alerta escolhido (Web Audio API, sem arquivo externo), em LOOP a cada 4 s até alguém dar andamento no pedido (abrir o pedido ou mudar o status) ou desligar som/notificação. O destaque some ao abrir o pedido ou ao mudar o status. Os toggles "Som de notificação" e "Notificação de novos pedidos" das Definições são respeitados, e há um botão "Testar som" para ouvir o alerta.
+- **6 sons de alerta (03/12/2026):** nas Definições da tela de pedidos há uma lista com 6 sons, cada um com botão "Ouvir" para testar, e o som escolhido fica salvo como padrão (neste navegador): (1) Bipe duplo — o original, lá 880 Hz e si 1174,66 Hz; (2) Bipe triplo agudo — 1318,51 / 1567,98 / 2093 Hz, três bipes curtos; (3) Sinal longo — dó 1046,5 Hz por 0,9 s; (4) Dois tons alternados — sol 783,99 Hz e dó 1046,5 Hz, 4 vezes; (5) Campainha (3 notas) — dó 523,25 / mi 659,25 / sol 783,99 Hz; (6) Alarme suave (2 notas) — lá 440 Hz e ré sustenido 554,37 Hz, duas vezes. Ganho de pico 0,6 (o bipe anterior usava 0,15 e foi considerado fraco), com ataque/decaimento suaves. O "Testar som" toca o som selecionado. O loop nunca duplica intervalos: se outro pedido novo chegar com o loop tocando, o mesmo intervalo continua.
+- **Auditoria:** antes desta entrega já existiam a atualização automática (30 s) e os toggles de som/notificação, mas os toggles eram mortos: não havia detecção de pedido novo, nem destaque, nem som. A detecção, o blink, o som e o botão de teste foram implementados agora (`src/pages/admin/AdminOrdersPage.tsx`, animação `.order-new-blink` em `src/index.css`).
+- **Limite honesto — o alerta NÃO sincroniza entre aparelhos:** os pedidos do delivery vivem só no localStorage do navegador que fez o pedido. O alerta só dispara no painel aberto NESSE MESMO navegador (ex.: o pedido de teste DLV-MX7Y970H, feito no navegador da nuvem, só apitaria no painel aberto nesse mesmo navegador). Um pedido feito no celular do cliente NÃO aparece nem apita no painel de outro aparelho até os pedidos migrarem para o Supabase (passo separado, ainda pendente). O som também só toca depois que o usuário já clicou em algum lugar da página (regra do navegador contra som automático). Não foi criada notificação de navegador (Notification API).
+
+- **Deploy do alerta (03/12/2026):** a execução #16 (commit f660779) falhou duas vezes no passo de deploy — primeiro sem artefato, depois com artefato duplicado no re-run. Este commit mínimo dispara uma execução nova do workflow, com um único artefato.
+
+## Vitrine 2 — ofertas, cartão da loja, carrinho lateral (03/12/2026)
+Replicado do painel e da vitrine da Pizzaria Master, observados ao vivo em 03/12/2026 (somente leitura, nada alterado lá). Vale para mobile e desktop.
+
+- **Modal "Definições da tela de pedidos" mais largo (`src/pages/admin/AdminOrdersPage.tsx`):** diálogo `sm:max-w-2xl`, dividido em duas colunas — visualização/atualização/impressão, telefone, nome e notificação numa coluna; som de notificação, lista de sons e "Testar som" na outra. Conteúdo idêntico, só o layout mudou.
+- **Oferta no cadastro do produto (`src/components/admin/product-form/GeneralTab.tsx`, `types.ts`, `src/pages/admin/AdminProductsPage.tsx`):** seção PROMOÇÕES no fim da aba Geral, como no modelo: UM interruptor "Oferta"; ao ligar, aparecem só mais dois campos — "Preço da oferta (R$)" (o mesmo preço promocional da seção Preços) e "Imagem da Oferta (370 x 220)" com botão SELECIONAR (upload para o bucket `product-images` do Supabase, mesmo da aba Imagens; sem imagem própria, usa a foto do produto). Não há % de desconto, data de início/fim, agendamento nem dias da semana — os campos `sale_start`, `sale_end` e `offer_days` já existiam no cadastro e foram mantidos como estavam. A marcação e a imagem ficam em `page_content` (`is_offer`, `offer_image_url`), sem coluna nova no banco. A lista de produtos mostra o selo OFERTA no produto em oferta.
+- **Oferta na vitrine — pop-up, não seção fixa (`src/components/OffersPopup.tsx`, `src/lib/offers.ts`):** ao abrir a vitrine, na primeira visita da sessão, abre o pop-up "Ofertas Imperdíveis": uma oferta por vez, foto grande, selo vermelho "OFERTA", preço antigo riscado em cinza, preço novo em verde grande e negrito, botão "Quero este!" (abre o modal de detalhe do produto), setas circulares brancas nas laterais e X para fechar (clicar fora também fecha). Não foi criada seção fixa de ofertas no meio da página, nem tela/lista só de ofertas. Regra de oferta: marcado como oferta E preço promocional menor que o normal; sem marcação explícita, preço promocional menor que o normal também conta (compatibilidade com o catálogo que já tem `sale_price`); marcação explícita "não é oferta" desliga. Só entram produtos com estoque. No cardápio, o produto em oferta mostra os dois preços (já existia no `ProductCard`) e agora também o selo OFERTA.
+- **Cartão da loja (`src/components/StoreCard.tsx`):** cartão branco arredondado sobre a capa, logo abaixo do hero (o vídeo continua no topo): logo à esquerda, nome em negrito grande com selo verde "● ABERTO" (ou vermelho "FECHADO") ao lado, linha com cidade | taxa de entrega | botão "Mais informações", 5 estrelas vazias + "(0)" — sem avaliação inventada — e botão de WhatsApp (círculo verde) no canto direito. Aberto/Fechado é calculado do horário do dia (aba Horário das Definições) e do interruptor "Loja ativa" (`isStoreOpenNow`, em `src/config/delivery.ts`). "Mais informações" abre modal com horário, formas de pagamento, pedido mínimo, tempo estimado e endereço de retirada, todos lidos das Definições.
+- **"Seu Pedido" fixo à direita (`src/components/DeliverySideCart.tsx`):** só no desktop (`hidden lg:block`), painel branco fixo com ícone de sacola, título "Seu Pedido", "Ver tempo de entrega" abaixo (mostra o tempo estimado das Definições), estado vazio ("Carrinho vazio / Explore nosso menu..."), itens com quantidade e remoção, subtotal, taxa, desconto (quando há cupom) e total, e botão grande "Finalizar Pedido" no rodapé (vai para `/delivery/checkout`). Sem cartão "Cashback Ativo" (cashback não decidido na Empório). No mobile, nada muda: o carrinho continua no botão do cabeçalho. A grade do cardápio passou a 3 colunas no desktop (4 no xl) para caber ao lado do painel.
+- **Categorias com ícone (`src/components/ProductGrid.tsx`, `src/components/CategoryIcon.tsx`):** os filtros passam a ser bolinhas/círculos com ícone dentro e o texto abaixo (Queijos, Doces, Charcutaria, Cachaças, Todas), com os ícones já usados no projeto (queijo e cachaça têm SVGs próprios; doces e charcutaria usam lucide). O Cristiano pediu ícone E texto abaixo — seguido o pedido dele, não o modelo (no modelo não há texto abaixo).
+- **Seções ocultas com volta pelo painel (`src/pages/Index.tsx`, `src/pages/admin/AdminDefinitionsPage.tsx`, `src/config/delivery.ts`):** "Descubra nossos sabores" e o banner "Tem mais que queijo, tem história" começam ocultos; a nova aba **Vitrine** das Definições tem um interruptor para cada um (padrão desligado). A faixa de confiança ("Compra 100% segura", "Entrega em Brasília", pagamento, atendimento humanizado) NÃO foi ocultada: foi movida para logo abaixo de "Quem experimenta recomenda" (antes ficava antes de "Novidades do Empório").
+- **Verificação:** esbuild nos arquivos alterados e releitura no head novo; tsc/build completo NÃO rodado (sem checkout com node_modules aqui) — a confirmação real vem do build do Pages e da conferência visual. Não verificado visualmente nesta entrega.

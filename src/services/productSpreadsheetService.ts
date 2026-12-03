@@ -404,7 +404,7 @@ export async function importProductsToDb(
         // Se novo, insere
         payload.slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
         if (!payload.image_url) {
-          payload.image_url = "/placeholder.svg";
+          payload.image_url = `${import.meta.env.BASE_URL}placeholder.svg`;
         }
         payload.page_content = {
           gallery_urls: galleryUrls,

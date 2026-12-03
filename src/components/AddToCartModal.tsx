@@ -13,9 +13,10 @@ interface AddToCartModalProps {
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
   product: Product | null;
+  observation?: string;
 }
 
-const AddToCartModal = ({ open, onOpenChange, onClose, product }: AddToCartModalProps) => {
+const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: AddToCartModalProps) => {
   const navigate = useNavigate();
 
   if (!product) return null;
@@ -67,12 +68,21 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product }: AddToCartModal
             </div>
           </div>
 
+          {observation?.trim() && (
+            <p className="text-xs sm:text-sm text-muted-foreground bg-white/60 border border-[#EAE2D5] rounded-xl px-3 py-2">
+              Observação: {observation.trim()}
+            </p>
+          )}
+
           {/* Action buttons */}
           <div className="flex flex-col gap-2.5 w-full">
             <Button
               onClick={() => {
                 handleClose();
                 navigate("/carrinho");
+                // Reforço do ScrollToTop global: garante o topo mesmo
+                // com a restauração de scroll do fechamento do modal.
+                window.scrollTo(0, 0);
               }}
               variant="outline"
               className="w-full justify-between rounded-xl h-11 px-4 text-xs sm:text-sm font-semibold border-[#D9CFC0] bg-white hover:bg-[#F5EFEB] text-[#1A1613] transition-colors"
@@ -87,7 +97,10 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product }: AddToCartModal
             <Button
               onClick={() => {
                 handleClose();
-                navigate("/checkout");
+                // Checkout do delivery (sem login/CPF), não o
+                // checkout antigo do e-commerce.
+                navigate("/delivery/checkout");
+                window.scrollTo(0, 0);
               }}
               className="w-full justify-between rounded-xl h-11 px-4 text-xs sm:text-sm font-semibold bg-[#341B0E] hover:bg-[#231209] text-white shadow-xs transition-colors"
             >

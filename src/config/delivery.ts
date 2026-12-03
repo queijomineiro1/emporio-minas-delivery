@@ -1,0 +1,677 @@
+// Configuração do delivery (v1).
+// Os valores abaixo são os padrões de teste pedidos pelo Cristiano em
+// 30/11/2026. Eles podem ser alterados no painel do admin, na página
+// no menu Definições do painel, sem editar código: os valores salvos
+// no painel ficam no navegador (localStorage) e valem antes destes
+// padrões. Nada aqui é salvo no Supabase ainda.
+//
+// Endereço de retirada: valor informado pelo Cristiano em 30/11/2026.
+// Os outros valores (horário, taxa, pedido mínimo e área) foram
+// definidos por ele só para os testes, e o número do WhatsApp é o
+// número pessoal dele, só para testes. Veja os comentários abaixo.
+
+/** Horário de um dia, estilo Google Meu Negócio: aberto/fechado + um intervalo. */
+export interface DayHours {
+  open: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
+export type DeliveryMode = "entrega" | "retirada";
+
+export interface DeliverySettings {
+  storeName: string;
+  pickupAddressLabel: string;
+  pickupAddress: string;
+  pickupCep: string;
+  pickupCity: string;
+  pickupState: string;
+  hoursConfirmed: boolean;
+  openingHoursLabel: string;
+  deliveryFeeConfirmed: boolean;
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  minimumOrderConfirmed: boolean;
+  minimumOrder: number;
+  deliveryAreaLabel: string;
+  whatsappNumber: string;
+  whatsappNumberConfirmed: boolean;
+  printerConfigured: boolean;
+  // ── Definições (menu Definições do painel), no modelo do painel
+  // lojista observado ao vivo em 03/12/2026. Os campos novos são
+  // informativos no painel até serem ligados ao checkout; 0 =
+  // não definido. Nada aqui é salvo no Supabase ainda.
+  storeFantasyName: string;
+  storeCnpj: string;
+  storeLegalName: string;
+  storeStateRegistration: string;
+  storeMunicipalRegistration: string;
+  storeSite: string;
+  storeEmail: string;
+  storePhone: string;
+  storeDescription: string;
+  storeActive: boolean;
+  onlinePaymentEnabled: boolean;
+  serviceFeePercent: number;
+  maxAcceptMinutes: number;
+  prepTimeMinutes: number;
+  deliveryRadiusKm: number;
+  discountPixPercent: number;
+  discountCardPercent: number;
+  discountCashPercent: number;
+  minCardValue: number;
+  maxCardValue: number;
+  minCashValue: number;
+  maxCashValue: number;
+  minPixValue: number;
+  maxPixValue: number;
+  minChangeValue: number;
+  maxChangeValue: number;
+  deliveryFeeMode: "fixed" | "per_km";
+  feePerKm: number;
+  freeDeliveryEnabled: boolean;
+  acceptWithoutStock: boolean;
+  addressStreet: string;
+  addressNumber: string;
+  addressComplement: string;
+  addressNeighborhood: string;
+  socialFacebookEnabled: boolean;
+  socialFacebookUrl: string;
+  socialInstagramEnabled: boolean;
+  socialInstagramUrl: string;
+  socialTwitterEnabled: boolean;
+  socialTwitterUrl: string;
+  socialExternalEnabled: boolean;
+  socialExternalUrl: string;
+  // Definições do delivery, no modelo do painel lojista: valores
+  // informativos do painel (0 = não definido). Não mudam o
+  // comportamento do checkout até serem ligados a ele.
+  avgDeliveryMinutes: number;
+  avgPickupMinutes: number;
+  maxDistanceKm: number;
+  maxOrderValue: number;
+  acceptScheduledOrders: boolean;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  scheduledEnabled: boolean;
+  // Horário por dia da semana, estilo Google Meu Negócio: um
+  // intervalo por dia, sem turnos. Chaves: dom, seg, ter, qua,
+  // qui, sex, sab.
+  hoursByDay: Record<string, DayHours>;
+  // Vitrine: seções que o painel pode ocultar e mostrar de novo
+  // (aba Vitrine das Definições). Padrão: ocultas, até o Cristiano
+  // reativar no painel.
+  showCategoriesSection: boolean;
+  showStorySection: boolean;
+}
+
+export const DELIVERY_CONFIG: DeliverySettings = {
+  // Nome apresentado nas telas do delivery.
+  storeName: "Empório Minas Delivery",
+
+  // Endereço de retirada informado pelo Cristiano em 30/11/2026.
+  // Editável no painel do admin (menu Definições).
+  pickupAddressLabel: "SQSW 300, Projeção 01, Setor Sudoeste, Brasília, DF",
+  pickupAddress: "SQSW 300, Projeção 01, Setor Sudoeste, Brasília, DF, CEP 70673-020",
+  pickupCep: "70673-020",
+  pickupCity: "Brasília",
+  pickupState: "DF",
+
+  // TESTE: horário de 24 horas, pedido pelo Cristiano para os testes.
+  // Nenhum horário de funcionamento foi encontrado no site.
+  hoursConfirmed: true,
+  openingHoursLabel: "Aberto 24 horas",
+
+  // TESTE: taxa de entrega de R$ 5,00, pedida pelo Cristiano para
+  // os testes. Vale para pedidos abaixo do limite de frete grátis:
+  // a partir de R$ 150,00 de subtotal a entrega fica grátis, regra
+  // já usada na página do carrinho do e-commerce e mantida na v1.
+  deliveryFeeConfirmed: true,
+  deliveryFee: 5,
+  freeDeliveryThreshold: 150,
+
+  // TESTE: pedido mínimo de R$ 20,00, pedido pelo Cristiano para
+  // os testes. Já é verificado no checkout do delivery.
+  minimumOrderConfirmed: true,
+  minimumOrder: 20,
+
+  // TESTE: área de entrega "Brasília inteiro", pedida pelo Cristiano
+  // para os testes.
+  deliveryAreaLabel: "Brasília inteiro",
+
+  // TESTE: número do WhatsApp de pedidos é o número pessoal do
+  // Cristiano, informado por ele só para os testes. Ele NÃO é o
+  // número da loja e precisa ser substituído pelo número da loja
+  // antes de o delivery ir ao ar. Por isso whatsappNumberConfirmed
+  // fica false. Não divulgar este número como número da loja.
+  whatsappNumber: "5561981605565",
+  whatsappNumberConfirmed: false,
+
+  // Definições (menu Definições): identificação da loja. CNPJ,
+  // razão social e inscrições ficam vazios até a cliente informar;
+  // nada aqui é inventado. Site é o site da loja já conhecido.
+  storeFantasyName: "Empório Minas",
+  storeCnpj: "",
+  storeLegalName: "",
+  storeStateRegistration: "",
+  storeMunicipalRegistration: "",
+  storeSite: "https://emporiominas300.com.br/",
+  storeEmail: "",
+  storePhone: "",
+  storeDescription: "Queijos artesanais e iguarias de Minas Gerais.",
+  storeActive: true,
+  // Pagamento online desligado até o Mercado Pago ser conectado
+  // com a cliente; no painel da Pizzaria Master ele também aparece
+  // sem conta conectada.
+  onlinePaymentEnabled: false,
+  serviceFeePercent: 0,
+  maxAcceptMinutes: 0,
+  prepTimeMinutes: 0,
+  deliveryRadiusKm: 0,
+  discountPixPercent: 0,
+  discountCardPercent: 0,
+  discountCashPercent: 0,
+  minCardValue: 0,
+  maxCardValue: 0,
+  minCashValue: 0,
+  maxCashValue: 0,
+  minPixValue: 0,
+  maxPixValue: 0,
+  minChangeValue: 0,
+  maxChangeValue: 0,
+  deliveryFeeMode: "fixed",
+  feePerKm: 0,
+  freeDeliveryEnabled: true,
+  acceptWithoutStock: false,
+  // Endereço de retirada, estruturado (mesmo endereço já decidido).
+  addressStreet: "SQSW 300",
+  addressNumber: "Projeção 01",
+  addressComplement: "",
+  addressNeighborhood: "Setor Sudoeste",
+  socialFacebookEnabled: false,
+  socialFacebookUrl: "",
+  socialInstagramEnabled: false,
+  socialInstagramUrl: "",
+  socialTwitterEnabled: false,
+  socialTwitterUrl: "",
+  socialExternalEnabled: false,
+  socialExternalUrl: "",
+
+  // TODO impressora: modelo e conexão (USB, rede ou Bluetooth) ainda
+  // não foram informados. Nenhuma integração com impressora foi
+  // implementada na v1. Quando o modelo for confirmado, a impressão
+  // deve ser decidida aqui, em um único lugar.
+  printerConfigured: false,
+
+  // Definições do painel (informativo até ligar ao checkout): sem
+  // tempo médio, distância máxima ou pedido máximo definidos.
+  avgDeliveryMinutes: 0,
+  avgPickupMinutes: 0,
+  maxDistanceKm: 0,
+  maxOrderValue: 0,
+  // Agendamento já existe no checkout do delivery (até 7 dias).
+  acceptScheduledOrders: true,
+  deliveryEnabled: true,
+  pickupEnabled: true,
+  scheduledEnabled: true,
+  hoursByDay: {
+    dom: { open: true, openTime: "00:00", closeTime: "23:59" },
+    seg: { open: true, openTime: "00:00", closeTime: "23:59" },
+    ter: { open: true, openTime: "00:00", closeTime: "23:59" },
+    qua: { open: true, openTime: "00:00", closeTime: "23:59" },
+    qui: { open: true, openTime: "00:00", closeTime: "23:59" },
+    sex: { open: true, openTime: "00:00", closeTime: "23:59" },
+    sab: { open: true, openTime: "00:00", closeTime: "23:59" },
+  },
+  // Vitrine: "Descubra nossos sabores" e o banner "Tem mais que
+  // queijo, tem história" começam ocultos (03/12/2026, pedido do
+  // Cristiano); o painel reativa cada um na aba Vitrine.
+  showCategoriesSection: false,
+  showStorySection: false,
+};
+
+/** Padrões usados quando nada foi salvo no painel do admin. */
+export const DEFAULT_DELIVERY_SETTINGS: DeliverySettings = DELIVERY_CONFIG;
+
+/** Chave do localStorage onde o painel do admin salva as configurações. */
+export const DELIVERY_SETTINGS_STORAGE_KEY = "emporio-delivery-settings";
+
+/** Evento disparado no navegador quando as configurações são salvas. */
+export const DELIVERY_SETTINGS_CHANGED_EVENT = "emporio-delivery-settings-changed";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asText(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function asBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+/** URL ou endereço de site (com ou sem https://), sem espaços. */
+export function isUrlLike(value: string): boolean {
+  const v = value.trim();
+  return /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v);
+}
+
+/** Só dígitos do CNPJ, até 14. */
+export function normalizeCnpj(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 14);
+}
+
+/** Endereço de retirada completo, montado dos campos estruturados. */
+export function composePickupAddress(s: DeliverySettings): string {
+  const head = [s.addressStreet, s.addressNumber].filter(Boolean).join(", ");
+  const headWithComplement = s.addressComplement
+    ? `${head} - ${s.addressComplement}`
+    : head;
+  const mid = [s.addressNeighborhood, s.pickupCity, s.pickupState]
+    .filter(Boolean)
+    .join(", ");
+  const tail = s.pickupCep ? `CEP ${s.pickupCep}` : "";
+  return [headWithComplement, mid, tail].filter(Boolean).join(", ");
+}
+
+/** Rótulo curto do endereço de retirada. */
+export function composePickupAddressLabel(s: DeliverySettings): string {
+  return [
+    s.addressStreet,
+    s.addressNumber,
+    s.addressNeighborhood,
+    `${s.pickupCity}, ${s.pickupState}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** Normaliza um CEP para o formato 00000-000. Devolve "" se inválido. */
+export function normalizeCep(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length !== 8) return "";
+  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+}
+
+/** Só dígitos do número do WhatsApp, sem máscara ou "+". */
+export function whatsappDigits(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+/**
+ * Valida as configurações do painel. Devolve um erro por campo
+ * inválido; vazio quando tudo está válido.
+ */
+export function validateDeliverySettings(
+  settings: Partial<DeliverySettings>
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!asText(settings.pickupAddressLabel, "")) {
+    errors.pickupAddressLabel = "Informe o rótulo do endereço de retirada.";
+  }
+  if (!asText(settings.pickupAddress, "")) {
+    errors.pickupAddress = "Informe o endereço de retirada.";
+  }
+  if (!normalizeCep(String(settings.pickupCep ?? ""))) {
+    errors.pickupCep = "Informe um CEP válido, com 8 dígitos.";
+  }
+  if (!asText(settings.pickupCity, "")) {
+    errors.pickupCity = "Informe a cidade da retirada.";
+  }
+  if (!asText(settings.pickupState, "")) {
+    errors.pickupState = "Informe o estado da retirada.";
+  }
+  if (!asText(settings.openingHoursLabel, "")) {
+    errors.openingHoursLabel = "Informe o horário de funcionamento.";
+  }
+  if (!Number.isFinite(Number(settings.deliveryFee)) || Number(settings.deliveryFee) < 0) {
+    errors.deliveryFee = "Informe uma taxa de entrega válida, zero ou maior.";
+  }
+  if (
+    !Number.isFinite(Number(settings.freeDeliveryThreshold)) ||
+    Number(settings.freeDeliveryThreshold) < 0
+  ) {
+    errors.freeDeliveryThreshold = "Informe um valor válido para frete grátis.";
+  }
+  if (!Number.isFinite(Number(settings.minimumOrder)) || Number(settings.minimumOrder) < 0) {
+    errors.minimumOrder = "Informe um pedido mínimo válido, zero ou maior.";
+  }
+  if (!asText(settings.deliveryAreaLabel, "")) {
+    errors.deliveryAreaLabel = "Informe a área de entrega.";
+  }
+  const digits = whatsappDigits(String(settings.whatsappNumber ?? ""));
+  if (digits.length < 10 || digits.length > 13) {
+    errors.whatsappNumber = "Informe o número do WhatsApp com DDD, só dígitos.";
+  }
+  for (const field of ["avgDeliveryMinutes", "avgPickupMinutes", "maxDistanceKm", "maxOrderValue"] as const) {
+    const value = Number(settings[field]);
+    if (!Number.isFinite(value) || value < 0) {
+      errors[field] = "Informe um valor válido, zero ou maior (zero = não definido).";
+    }
+  }
+  // Definições: identificação (tudo opcional, mas válido se preenchido).
+  if (settings.storeCnpj && normalizeCnpj(String(settings.storeCnpj)).length !== 14) {
+    errors.storeCnpj = "CNPJ inválido: use 14 dígitos.";
+  }
+  if (settings.storeEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(settings.storeEmail))) {
+    errors.storeEmail = "Informe um email válido.";
+  }
+  if (settings.storeSite && !isUrlLike(String(settings.storeSite))) {
+    errors.storeSite = "Informe uma URL válida, ex.: https://emporiominas300.com.br/";
+  }
+  for (const field of ["socialFacebookUrl", "socialInstagramUrl", "socialTwitterUrl", "socialExternalUrl"] as const) {
+    if (settings[field] && !isUrlLike(String(settings[field]))) {
+      errors[field] = "Informe uma URL válida, ex.: https://...";
+    }
+  }
+  // Definições: valores numéricos (0 = não definido / sem limite).
+  for (const field of [
+    "serviceFeePercent", "maxAcceptMinutes", "prepTimeMinutes", "deliveryRadiusKm",
+    "discountPixPercent", "discountCardPercent", "discountCashPercent",
+    "minCardValue", "maxCardValue", "minCashValue", "maxCashValue",
+    "minPixValue", "maxPixValue", "minChangeValue", "maxChangeValue", "feePerKm",
+  ] as const) {
+    const value = Number(settings[field]);
+    if (!Number.isFinite(value) || value < 0) {
+      errors[field] = "Informe um valor válido, zero ou maior (zero = não definido).";
+    }
+  }
+  // Mínimo não pode passar do máximo, quando os dois estão definidos.
+  const minMaxPairs: Array<[string, string, string]> = [
+    ["minCardValue", "maxCardValue", "cartão"],
+    ["minCashValue", "maxCashValue", "dinheiro"],
+    ["minPixValue", "maxPixValue", "Pix"],
+    ["minChangeValue", "maxChangeValue", "troco"],
+  ];
+  for (const [minF, maxF, label] of minMaxPairs) {
+    const min = Number((settings as any)[minF]);
+    const max = Number((settings as any)[maxF]);
+    if (min > 0 && max > 0 && min > max) {
+      errors[maxF] = `O valor máximo no ${label} precisa ser maior ou igual ao mínimo.`;
+    }
+  }
+  // Horário por dia: intervalo válido quando o dia está aberto.
+  const hours = (settings as any).hoursByDay;
+  if (hours && typeof hours === "object") {
+    for (const day of WEEK_DAYS) {
+      const h = hours[day];
+      if (!h) continue;
+      if (typeof h === "object" && h.open) {
+        if (!/^\d{2}:\d{2}$/.test(String(h.openTime || "")) || !/^\d{2}:\d{2}$/.test(String(h.closeTime || ""))) {
+          errors[`hours-${day}`] = "Informe abertura e fechamento no formato HH:MM.";
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+const WEEK_DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"] as const;
+
+function normalizeTime(value: string): string {
+  const m = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "00:00";
+  const h = Math.min(23, Number(m[1]));
+  const min = Math.min(59, Number(m[2]));
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+/** Um dia de horário, aceitando o formato novo (objeto) ou o antigo (texto "24h"). */
+function asDayHours(value: unknown, fallback: DayHours): DayHours {
+  const fb = { ...fallback };
+  if (typeof value === "string") {
+    const text = value.trim().toLowerCase();
+    if (text === "24h" || text === "24 horas") {
+      return { open: true, openTime: "00:00", closeTime: "23:59" };
+    }
+    if (text === "fechado" || text === "") {
+      return { open: false, openTime: "00:00", closeTime: "23:59" };
+    }
+    const m = text.match(/(\d{1,2}:\d{2})\s*(?:-|às|as)\s*(\d{1,2}:\d{2})/);
+    if (m) {
+      return { open: true, openTime: normalizeTime(m[1]), closeTime: normalizeTime(m[2]) };
+    }
+    return fb;
+  }
+  if (isRecord(value)) {
+    return {
+      open: asBoolean(value.open, fb.open),
+      openTime: normalizeTime(String(value.openTime ?? fb.openTime)),
+      closeTime: normalizeTime(String(value.closeTime ?? fb.closeTime)),
+    };
+  }
+  return fb;
+}
+
+function mergeHoursByDay(value: unknown): Record<string, DayHours> {
+  const fallback = DEFAULT_DELIVERY_SETTINGS.hoursByDay;
+  if (!isRecord(value)) return { ...fallback };
+  const merged: Record<string, DayHours> = { ...fallback };
+  for (const day of WEEK_DAYS) {
+    merged[day] = asDayHours(value[day], fallback[day]);
+  }
+  return merged;
+}
+
+function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
+  const cep = normalizeCep(String(partial.pickupCep ?? ""));
+  const merged: DeliverySettings = {
+    ...DEFAULT_DELIVERY_SETTINGS,
+    ...partial,
+    storeName: asText(partial.storeName, DEFAULT_DELIVERY_SETTINGS.storeName),
+    pickupAddressLabel: asText(
+      partial.pickupAddressLabel,
+      DEFAULT_DELIVERY_SETTINGS.pickupAddressLabel
+    ),
+    pickupAddress: asText(partial.pickupAddress, DEFAULT_DELIVERY_SETTINGS.pickupAddress),
+    pickupCep: cep || DEFAULT_DELIVERY_SETTINGS.pickupCep,
+    pickupCity: asText(partial.pickupCity, DEFAULT_DELIVERY_SETTINGS.pickupCity),
+    pickupState: asText(partial.pickupState, DEFAULT_DELIVERY_SETTINGS.pickupState),
+    openingHoursLabel: asText(
+      partial.openingHoursLabel,
+      DEFAULT_DELIVERY_SETTINGS.openingHoursLabel
+    ),
+    deliveryAreaLabel: asText(
+      partial.deliveryAreaLabel,
+      DEFAULT_DELIVERY_SETTINGS.deliveryAreaLabel
+    ),
+    whatsappNumber: whatsappDigits(String(partial.whatsappNumber ?? "")) || DEFAULT_DELIVERY_SETTINGS.whatsappNumber,
+    hoursConfirmed: asBoolean(partial.hoursConfirmed, DEFAULT_DELIVERY_SETTINGS.hoursConfirmed),
+    deliveryFeeConfirmed: asBoolean(
+      partial.deliveryFeeConfirmed,
+      DEFAULT_DELIVERY_SETTINGS.deliveryFeeConfirmed
+    ),
+    minimumOrderConfirmed: asBoolean(
+      partial.minimumOrderConfirmed,
+      DEFAULT_DELIVERY_SETTINGS.minimumOrderConfirmed
+    ),
+    whatsappNumberConfirmed: asBoolean(
+      partial.whatsappNumberConfirmed,
+      DEFAULT_DELIVERY_SETTINGS.whatsappNumberConfirmed
+    ),
+    printerConfigured: asBoolean(
+      partial.printerConfigured,
+      DEFAULT_DELIVERY_SETTINGS.printerConfigured
+    ),
+    deliveryFee: asNumber(partial.deliveryFee, DEFAULT_DELIVERY_SETTINGS.deliveryFee),
+    freeDeliveryThreshold: asNumber(
+      partial.freeDeliveryThreshold,
+      DEFAULT_DELIVERY_SETTINGS.freeDeliveryThreshold
+    ),
+    minimumOrder: asNumber(partial.minimumOrder, DEFAULT_DELIVERY_SETTINGS.minimumOrder),
+    avgDeliveryMinutes: asNumber(partial.avgDeliveryMinutes, DEFAULT_DELIVERY_SETTINGS.avgDeliveryMinutes),
+    avgPickupMinutes: asNumber(partial.avgPickupMinutes, DEFAULT_DELIVERY_SETTINGS.avgPickupMinutes),
+    maxDistanceKm: asNumber(partial.maxDistanceKm, DEFAULT_DELIVERY_SETTINGS.maxDistanceKm),
+    maxOrderValue: asNumber(partial.maxOrderValue, DEFAULT_DELIVERY_SETTINGS.maxOrderValue),
+    acceptScheduledOrders: asBoolean(partial.acceptScheduledOrders, DEFAULT_DELIVERY_SETTINGS.acceptScheduledOrders),
+    deliveryEnabled: asBoolean(partial.deliveryEnabled, DEFAULT_DELIVERY_SETTINGS.deliveryEnabled),
+    pickupEnabled: asBoolean(partial.pickupEnabled, DEFAULT_DELIVERY_SETTINGS.pickupEnabled),
+    scheduledEnabled: asBoolean(partial.scheduledEnabled, DEFAULT_DELIVERY_SETTINGS.scheduledEnabled),
+    // Definições (menu Definições do painel).
+    storeFantasyName: asText(partial.storeFantasyName, DEFAULT_DELIVERY_SETTINGS.storeFantasyName),
+    storeCnpj: normalizeCnpj(String(partial.storeCnpj ?? "")),
+    storeLegalName: asText(partial.storeLegalName, DEFAULT_DELIVERY_SETTINGS.storeLegalName),
+    storeStateRegistration: asText(partial.storeStateRegistration, DEFAULT_DELIVERY_SETTINGS.storeStateRegistration),
+    storeMunicipalRegistration: asText(partial.storeMunicipalRegistration, DEFAULT_DELIVERY_SETTINGS.storeMunicipalRegistration),
+    storeSite: asText(partial.storeSite, DEFAULT_DELIVERY_SETTINGS.storeSite),
+    storeEmail: asText(partial.storeEmail, DEFAULT_DELIVERY_SETTINGS.storeEmail),
+    storePhone: asText(partial.storePhone, DEFAULT_DELIVERY_SETTINGS.storePhone),
+    storeDescription: asText(partial.storeDescription, DEFAULT_DELIVERY_SETTINGS.storeDescription),
+    storeActive: asBoolean(partial.storeActive, DEFAULT_DELIVERY_SETTINGS.storeActive),
+    onlinePaymentEnabled: asBoolean(partial.onlinePaymentEnabled, DEFAULT_DELIVERY_SETTINGS.onlinePaymentEnabled),
+    serviceFeePercent: asNumber(partial.serviceFeePercent, DEFAULT_DELIVERY_SETTINGS.serviceFeePercent),
+    maxAcceptMinutes: asNumber(partial.maxAcceptMinutes, DEFAULT_DELIVERY_SETTINGS.maxAcceptMinutes),
+    prepTimeMinutes: asNumber(partial.prepTimeMinutes, DEFAULT_DELIVERY_SETTINGS.prepTimeMinutes),
+    deliveryRadiusKm: asNumber(partial.deliveryRadiusKm, DEFAULT_DELIVERY_SETTINGS.deliveryRadiusKm),
+    discountPixPercent: asNumber(partial.discountPixPercent, DEFAULT_DELIVERY_SETTINGS.discountPixPercent),
+    discountCardPercent: asNumber(partial.discountCardPercent, DEFAULT_DELIVERY_SETTINGS.discountCardPercent),
+    discountCashPercent: asNumber(partial.discountCashPercent, DEFAULT_DELIVERY_SETTINGS.discountCashPercent),
+    minCardValue: asNumber(partial.minCardValue, DEFAULT_DELIVERY_SETTINGS.minCardValue),
+    maxCardValue: asNumber(partial.maxCardValue, DEFAULT_DELIVERY_SETTINGS.maxCardValue),
+    minCashValue: asNumber(partial.minCashValue, DEFAULT_DELIVERY_SETTINGS.minCashValue),
+    maxCashValue: asNumber(partial.maxCashValue, DEFAULT_DELIVERY_SETTINGS.maxCashValue),
+    minPixValue: asNumber(partial.minPixValue, DEFAULT_DELIVERY_SETTINGS.minPixValue),
+    maxPixValue: asNumber(partial.maxPixValue, DEFAULT_DELIVERY_SETTINGS.maxPixValue),
+    minChangeValue: asNumber(partial.minChangeValue, DEFAULT_DELIVERY_SETTINGS.minChangeValue),
+    maxChangeValue: asNumber(partial.maxChangeValue, DEFAULT_DELIVERY_SETTINGS.maxChangeValue),
+    deliveryFeeMode: partial.deliveryFeeMode === "per_km" ? "per_km" : "fixed",
+    feePerKm: asNumber(partial.feePerKm, DEFAULT_DELIVERY_SETTINGS.feePerKm),
+    freeDeliveryEnabled: asBoolean(partial.freeDeliveryEnabled, DEFAULT_DELIVERY_SETTINGS.freeDeliveryEnabled),
+    acceptWithoutStock: asBoolean(partial.acceptWithoutStock, DEFAULT_DELIVERY_SETTINGS.acceptWithoutStock),
+    addressStreet: asText(partial.addressStreet, DEFAULT_DELIVERY_SETTINGS.addressStreet),
+    addressNumber: asText(partial.addressNumber, DEFAULT_DELIVERY_SETTINGS.addressNumber),
+    addressComplement: asText(partial.addressComplement, DEFAULT_DELIVERY_SETTINGS.addressComplement),
+    addressNeighborhood: asText(partial.addressNeighborhood, DEFAULT_DELIVERY_SETTINGS.addressNeighborhood),
+    socialFacebookEnabled: asBoolean(partial.socialFacebookEnabled, DEFAULT_DELIVERY_SETTINGS.socialFacebookEnabled),
+    socialFacebookUrl: asText(partial.socialFacebookUrl, DEFAULT_DELIVERY_SETTINGS.socialFacebookUrl),
+    socialInstagramEnabled: asBoolean(partial.socialInstagramEnabled, DEFAULT_DELIVERY_SETTINGS.socialInstagramEnabled),
+    socialInstagramUrl: asText(partial.socialInstagramUrl, DEFAULT_DELIVERY_SETTINGS.socialInstagramUrl),
+    socialTwitterEnabled: asBoolean(partial.socialTwitterEnabled, DEFAULT_DELIVERY_SETTINGS.socialTwitterEnabled),
+    socialTwitterUrl: asText(partial.socialTwitterUrl, DEFAULT_DELIVERY_SETTINGS.socialTwitterUrl),
+    socialExternalEnabled: asBoolean(partial.socialExternalEnabled, DEFAULT_DELIVERY_SETTINGS.socialExternalEnabled),
+    socialExternalUrl: asText(partial.socialExternalUrl, DEFAULT_DELIVERY_SETTINGS.socialExternalUrl),
+    hoursByDay: mergeHoursByDay(partial.hoursByDay),
+    showCategoriesSection: asBoolean(partial.showCategoriesSection, DEFAULT_DELIVERY_SETTINGS.showCategoriesSection),
+    showStorySection: asBoolean(partial.showStorySection, DEFAULT_DELIVERY_SETTINGS.showStorySection),
+  };
+
+  // Endereço de retirada: a fonte única são os campos estruturados
+  // da aba Endereço (Definições). O rótulo e o endereço completo são
+  // sempre recompostos daqui, e qualquer texto livre salvo antes
+  // em outro formato é descartado.
+  // Assim o endereço exibido em todo o fluxo do delivery é um só:
+  // o cadastrado nas Definições.
+  merged.pickupAddress =
+    composePickupAddress(merged) || DEFAULT_DELIVERY_SETTINGS.pickupAddress;
+  merged.pickupAddressLabel =
+    composePickupAddressLabel(merged) ||
+    DEFAULT_DELIVERY_SETTINGS.pickupAddressLabel;
+  return merged;
+}
+
+/**
+ * Configurações em vigor: o que foi salvo no painel do admin, quando
+ * houver, por cima dos padrões deste arquivo. Sem nada salvo, devolve
+ * os padrões. Valores inválidos salvos caem para o padrão do campo.
+ */
+export function loadDeliverySettings(): DeliverySettings {
+  if (typeof window === "undefined") return { ...DEFAULT_DELIVERY_SETTINGS };
+  try {
+    const raw = localStorage.getItem(DELIVERY_SETTINGS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_DELIVERY_SETTINGS };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return { ...DEFAULT_DELIVERY_SETTINGS };
+    return mergeSettings(parsed as Partial<DeliverySettings>);
+  } catch {
+    return { ...DEFAULT_DELIVERY_SETTINGS };
+  }
+}
+
+/** Salva as configurações do painel e avisa as telas abertas. */
+export function saveDeliverySettings(settings: DeliverySettings): void {
+  if (typeof window === "undefined") return;
+  const merged = mergeSettings(settings);
+  try {
+    localStorage.setItem(DELIVERY_SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+  } catch {
+    // Armazenamento indisponível: a tela continua com os padrões.
+  }
+  window.dispatchEvent(new Event(DELIVERY_SETTINGS_CHANGED_EVENT));
+}
+
+/** Apaga o que foi salvo no painel e volta aos padrões deste arquivo. */
+export function resetDeliverySettings(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(DELIVERY_SETTINGS_STORAGE_KEY);
+  } catch {
+    // Armazenamento indisponível: ignora.
+  }
+  window.dispatchEvent(new Event(DELIVERY_SETTINGS_CHANGED_EVENT));
+}
+
+export function formatBRL(value: number): string {
+  return `R$ ${value.toFixed(2).replace(".", ",")}`;
+}
+
+/** Taxa de entrega da v1. Retirada nunca tem taxa. */
+export function deliveryFeeFor(
+  subtotal: number,
+  mode: DeliveryMode,
+  settings: DeliverySettings = loadDeliverySettings()
+): number {
+  if (mode === "retirada") return 0;
+  if (subtotal >= settings.freeDeliveryThreshold) return 0;
+  return settings.deliveryFee;
+}
+
+/** Rótulo da taxa na interface. */
+export function deliveryFeeLabel(
+  subtotal: number,
+  mode: DeliveryMode,
+  settings: DeliverySettings = loadDeliverySettings()
+): string {
+  if (mode === "retirada") return "Retirada no local";
+  if (subtotal >= settings.freeDeliveryThreshold) return "Grátis";
+  if (!settings.deliveryFeeConfirmed) return "A confirmar";
+  return formatBRL(settings.deliveryFee);
+}
+
+/** A loja está aberta agora? Usa o horário do dia (aba Horário das
+ *  Definições) e o interruptor "Ativa" da aba Geral. 00:00–23:59
+ *  conta como o dia inteiro. */
+export function isStoreOpenNow(
+  settings: DeliverySettings,
+  now: Date = new Date()
+): boolean {
+  if (!settings.storeActive) return false;
+  const day = WEEK_DAYS[now.getDay()];
+  const h = settings.hoursByDay?.[day];
+  if (!h || !h.open) return false;
+  const toMinutes = (t: string): number => {
+    const [hh, mm] = t.split(":").map(Number);
+    return (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+  };
+  const open = toMinutes(h.openTime);
+  const close = toMinutes(h.closeTime);
+  if (open === 0 && close === 23 * 60 + 59) return true;
+  const current = now.getHours() * 60 + now.getMinutes();
+  return current >= open && current <= close;
+}
+
+/** Horário de hoje, no formato "00:00–23:59" ou "Fechado". */
+export function todayHoursLabel(
+  settings: DeliverySettings,
+  now: Date = new Date()
+): string {
+  const day = WEEK_DAYS[now.getDay()];
+  const h = settings.hoursByDay?.[day];
+  if (!h || !h.open) return "Fechado hoje";
+  return `${h.openTime}–${h.closeTime}`;
+}

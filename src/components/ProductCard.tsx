@@ -3,14 +3,19 @@ import { ShoppingCart, Heart, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@/types";
+import { isProductOnOffer } from "@/lib/offers";
 
 interface ProductCardProps {
   product: Product;
   onAdd: (product: Product, cardRef: React.RefObject<HTMLDivElement>) => void;
   onRemove?: () => void;
+  /** Vitrine do delivery: quando definido, o clique no card e no botão
+   *  ADICIONAR abre o modal do produto em vez de navegar ou adicionar
+   *  direto. Sem ele, mantém o comportamento antigo (página de produto). */
+  onSelect?: (product: Product) => void;
 }
 
-const ProductCard = ({ product, onAdd }: ProductCardProps) => {
+const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
   const [favorite, setFavorite] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -22,6 +27,10 @@ const ProductCard = ({ product, onAdd }: ProductCardProps) => {
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (outOfStock) return;
+    if (onSelect) {
+      onSelect(product);
+      return;
+    }
     onAdd(product, cardRef);
   };
 
@@ -31,6 +40,10 @@ const ProductCard = ({ product, onAdd }: ProductCardProps) => {
   };
 
   const handleCardClick = () => {
+    if (onSelect) {
+      onSelect(product);
+      return;
+    }
     navigate(`/produto/${product.slug}`);
   };
 
@@ -69,6 +82,11 @@ const ProductCard = ({ product, onAdd }: ProductCardProps) => {
             loading="lazy"
             className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500"
           />
+          {isProductOnOffer(product) && (
+            <span className="absolute top-2 left-2 bg-[#C91F26] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow pointer-events-none">
+              OFERTA
+            </span>
+          )}
           {outOfStock && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
               <span className="bg-[#1A1613] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">

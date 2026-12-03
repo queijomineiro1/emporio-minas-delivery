@@ -29,8 +29,15 @@ export function StockTab({ form, onChange, errors }: Props) {
           <Input value={form.sku} onChange={(e) => onChange({ sku: e.target.value })} placeholder="Ex: QJC-001" />
         </div>
         <div className="space-y-2">
-          <Label>Unidade de venda</Label>
-          <Input value={form.sale_unit} onChange={(e) => onChange({ sale_unit: e.target.value })} placeholder="Ex: unidade, kg, peça, fatia..." />
+          <Label>Unidade de medida</Label>
+          <Select value={form.sale_unit === "kg" ? "kg" : "unit"} onValueChange={(v: any) => onChange({ sale_unit: v })}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unit">Normal (unidade)</SelectItem>
+              <SelectItem value="kg">KG</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Vale junto com o campo peso/volume do cadastro (ex.: 620g, 720ml).</p>
         </div>
       </div>
 
@@ -50,6 +57,11 @@ export function StockTab({ form, onChange, errors }: Props) {
               <Label>Quantidade em estoque <span className="text-destructive">*</span></Label>
               <Input type="number" value={form.stock} onChange={(e) => onChange({ stock: e.target.value })} placeholder="Ex: 50" className={errors.stock ? "border-destructive" : ""} />
               <FieldError error={errors.stock} />
+              <p className="text-xs text-muted-foreground">
+                Quantidade -1 (ilimitado) ainda não é suportada pela vitrine,
+                que trata zero ou menos como esgotado. Use um número alto ou
+                desative o gerenciamento de estoque.
+              </p>
             </div>
             <div className="space-y-2">
               <Label>Quantidade mínima de alerta</Label>

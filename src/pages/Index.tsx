@@ -1,3 +1,11 @@
+// Página inicial do delivery: hero (vídeo) -> cartão da loja ->
+// cardápio com o painel "Seu Pedido" fixo à direita no desktop.
+// "Descubra nossos sabores" e o banner "Tem mais que queijo, tem
+// história" começam ocultos e voltam pelo painel (aba Vitrine das
+// Definições). A faixa de confiança fica logo abaixo de "Quem
+// experimenta recomenda". O pop-up de ofertas abre sozinho na
+// primeira visita da sessão.
+import { useMemo, useState } from "react";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import PageSEO from "@/components/PageSEO";
@@ -8,46 +16,96 @@ import TrustSection from "@/components/TrustSection";
 import NewArrivalsSection from "@/components/NewArrivalsSection";
 import SocialProofSection from "@/components/SocialProofSection";
 import Footer from "@/components/Footer";
+import StoreCard from "@/components/StoreCard";
+import OffersPopup from "@/components/OffersPopup";
+import DeliverySideCart from "@/components/DeliverySideCart";
+import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import { useCart } from "@/contexts/CartContext";
+import { useDelivery } from "@/contexts/DeliveryContext";
+import { useProducts } from "@/hooks/useProducts";
+import { getOfferProducts } from "@/lib/offers";
+import type { Product } from "@/types";
 
 const Index = () => {
   const { cartCount, cartBounce } = useCart();
+  const { settings } = useDelivery();
+  // Categoria selecionada no cardápio, compartilhada entre os cards
+  // de categorias e a lista de produtos (tudo na mesma página).
+  const [selectedCategory, setSelectedCategory] = useState("todas");
+  // Produto escolhido no pop-up de ofertas (abre o modal de detalhe).
+  const [offerProduct, setOfferProduct] = useState<Product | null>(null);
+  const { data: allProductsData } = useProducts({ perPage: 100 });
+  const offers = useMemo(
+    () => getOfferProducts(allProductsData?.data ?? []),
+    [allProductsData],
+  );
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1A1613]">
       <PageSEO
         title="Início"
-        description="Empório Minas — Queijos artesanais da Serra da Canastra, doces tradicionais, cachaças de alambique e o melhor de Minas Gerais entregue na sua mesa em todo o Brasil."
+        description="Empório Minas — Queijos artesanais da Serra da Canastra, doces tradicionais, cachaças de alambique e o melhor de Minas Gerais entregue na sua mesa em Brasília."
       />
 
-      {/* 1. Official Black Premium Header */}
+      {/* 1. Official Black Premium Header (mínimo, estilo delivery) */}
       <Header cartCount={cartCount} cartBounce={cartBounce} />
 
       <main>
         {/* 2. Responsive Hero Section (ANEXO 02 Desktop / ANEXO 03 Mobile) */}
         <HeroSection />
 
-        {/* 3. Categories: Descubra nossos sabores (Queijos, Doces, Cachaças) */}
-        <CategoriesSection />
+        {/* 2.1. Cartão da loja: logo, nome, Aberto/Fechado, cidade,
+            taxa, Mais informações, estrelas e WhatsApp */}
+        <StoreCard />
 
-        {/* 4. Featured Products: Produtos em destaque */}
-        <ProductGrid />
+        {/* 3. Categories: Descubra nossos sabores (filtra o cardápio).
+            Oculto por padrão; volta na aba Vitrine das Definições. */}
+        {settings.showCategoriesSection && (
+          <CategoriesSection
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
+        )}
 
-        {/* 5. Institutional & Story: Minas não é só um lugar. É um sabor. */}
-        <StorySection />
+        {/* 4. Cardápio do delivery + painel "Seu Pedido" à direita
+            no desktop (produtos agrupados por categoria) */}
+        <div className="container mx-auto lg:flex lg:items-start lg:gap-8">
+          <div className="flex-1 min-w-0">
+            <ProductGrid
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+            />
+          </div>
+          <DeliverySideCart />
+        </div>
 
-        {/* 6. Benefits & Security Bar (4 pillars) */}
+        {/* 5. Institutional & Story: Minas não é só um lugar. É um sabor.
+            Oculto por padrão; volta na aba Vitrine das Definições. */}
+        {settings.showStorySection && <StorySection />}
+
+        {/* 7. Testimonials & Affective Polaroid: Quem experimenta, recomenda. */}
+        <SocialProofSection />
+
+        {/* 6. Benefits & Security Bar (4 pillars), agora logo abaixo
+            de "Quem experimenta recomenda" */}
         <TrustSection />
 
         {/* 6.1. New Arrivals: Novidades do Empório */}
         <NewArrivalsSection />
-
-        {/* 7. Testimonials & Affective Polaroid: Quem experimenta, recomenda. */}
-        <SocialProofSection />
       </main>
 
       {/* 8. Official Black Espresso Footer */}
       <Footer />
+
+      {/* Pop-up de ofertas (primeira visita da sessão) */}
+      <OffersPopup offers={offers} onSelect={setOfferProduct} />
+      <ProductDetailModal
+        product={offerProduct}
+        open={!!offerProduct}
+        onOpenChange={(open) => {
+          if (!open) setOfferProduct(null);
+        }}
+      />
     </div>
   );
 };

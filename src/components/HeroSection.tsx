@@ -1,7 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { Truck, ShieldCheck, Heart, ArrowRight } from "lucide-react";
+import { ShieldCheck, Heart, ArrowRight } from "lucide-react";
 import frameFinalImg from "@/assets/framefinalvaca.png";
 
 const HeroSection = () => {
@@ -26,6 +25,10 @@ const HeroSection = () => {
       });
     }
   }, []);
+
+  const scrollToMenu = () => {
+    document.getElementById("cardapio")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const handleEnded = () => {
     // Ao finalizar a reprodução única, congela no último frame indefinidamente
@@ -54,8 +57,8 @@ const HeroSection = () => {
         {/* Elemento de Vídeo HTML5 */}
         <video
           ref={videoRef}
-          src="/videos/video-hero2.mp4"
-          poster="/images/framefinalvaca.png"
+          src={`${import.meta.env.BASE_URL}videos/video-hero2.mp4`}
+          poster={`${import.meta.env.BASE_URL}images/framefinalvaca.png`}
           autoPlay
           muted
           playsInline
@@ -110,21 +113,18 @@ const HeroSection = () => {
           </p>
 
           <div className="mb-3 lg:mb-5">
-            <Link
-              to="/loja"
+            <button
+              type="button"
+              onClick={scrollToMenu}
               className="inline-flex items-center gap-2 px-5 py-2 lg:px-7 lg:py-3 bg-[#C98D1B] hover:bg-[#b57d15] text-white font-bold text-xs lg:text-sm uppercase tracking-wider rounded-full shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <span>EXPLORAR PRODUTOS</span>
               <ArrowRight size={15} />
-            </Link>
+            </button>
           </div>
 
           {/* Mini Trust Badges */}
           <div className="flex flex-wrap items-center gap-3 lg:gap-5 pt-2 lg:pt-3 border-t border-[#E8DFD3]/80 text-[10px] lg:text-xs text-[#52463C] font-medium">
-            <div className="flex items-center gap-1.5">
-              <Truck size={14} className="text-[#C98D1B] flex-shrink-0" />
-              <span>Entrega para todo o Brasil</span>
-            </div>
             <div className="flex items-center gap-1.5">
               <ShieldCheck size={14} className="text-[#C98D1B] flex-shrink-0" />
               <span>Compra 100% Segura</span>
@@ -154,22 +154,17 @@ const HeroSection = () => {
           carregam a tradição mineira em cada detalhe.
         </p>
 
-        <Link
-          to="/loja"
+        <button
+          type="button"
+          onClick={scrollToMenu}
           className="inline-flex items-center justify-center gap-2 w-full max-w-xs py-3 px-8 bg-[#C98D1B] hover:bg-[#b57d15] text-white font-bold text-xs uppercase tracking-wider rounded-full shadow-md active:scale-95 transition-all duration-200"
         >
           <span>EXPLORAR PRODUTOS</span>
           <ArrowRight size={15} />
-        </Link>
+        </button>
 
         {/* Mobile Trust Badges */}
-        <div className="grid grid-cols-3 gap-2 w-full max-w-xs sm:max-w-sm mt-5 pt-4 border-t border-[#E8DFD3]/80 text-center">
-          <div className="flex flex-col items-center gap-1">
-            <Truck size={14} className="text-[#C98D1B]" />
-            <span className="text-[10px] leading-tight text-[#52463C] font-medium">
-              Entrega para o Brasil
-            </span>
-          </div>
+        <div className="grid grid-cols-2 gap-2 w-full max-w-xs sm:max-w-sm mt-5 pt-4 border-t border-[#E8DFD3]/80 text-center">
           <div className="flex flex-col items-center gap-1">
             <ShieldCheck size={14} className="text-[#C98D1B]" />
             <span className="text-[10px] leading-tight text-[#52463C] font-medium">
