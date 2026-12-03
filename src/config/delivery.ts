@@ -263,7 +263,7 @@ export function composePickupAddress(s: DeliverySettings): string {
   const headWithComplement = s.addressComplement
     ? `${head} - ${s.addressComplement}`
     : head;
-  const mid = [s.addressNeighborhood, `${s.pickupCity}/${s.pickupState}`]
+  const mid = [s.addressNeighborhood, s.pickupCity, s.pickupState]
     .filter(Boolean)
     .join(", ");
   const tail = s.pickupCep ? `CEP ${s.pickupCep}` : "";
@@ -272,7 +272,12 @@ export function composePickupAddress(s: DeliverySettings): string {
 
 /** Rótulo curto do endereço de retirada. */
 export function composePickupAddressLabel(s: DeliverySettings): string {
-  return [s.addressStreet, s.addressNeighborhood, `${s.pickupCity}, ${s.pickupState}`]
+  return [
+    s.addressStreet,
+    s.addressNumber,
+    s.addressNeighborhood,
+    `${s.pickupCity}, ${s.pickupState}`,
+  ]
     .filter(Boolean)
     .join(", ");
 }
@@ -446,7 +451,7 @@ function mergeHoursByDay(value: unknown): Record<string, DayHours> {
 
 function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
   const cep = normalizeCep(String(partial.pickupCep ?? ""));
-  return {
+  const merged: DeliverySettings = {
     ...DEFAULT_DELIVERY_SETTINGS,
     ...partial,
     storeName: asText(partial.storeName, DEFAULT_DELIVERY_SETTINGS.storeName),
@@ -543,6 +548,19 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     socialExternalUrl: asText(partial.socialExternalUrl, DEFAULT_DELIVERY_SETTINGS.socialExternalUrl),
     hoursByDay: mergeHoursByDay(partial.hoursByDay),
   };
+
+  // Endereço de retirada: a fonte única são os campos estruturados
+  // da aba Endereço (Definições). O rótulo e o endereço completo são
+  // sempre recompostos daqui, e qualquer texto livre salvo antes
+  // em outro formato é descartado.
+  // Assim o endereço exibido em todo o fluxo do delivery é um só:
+  // o cadastrado nas Definições.
+  merged.pickupAddress =
+    composePickupAddress(merged) || DEFAULT_DELIVERY_SETTINGS.pickupAddress;
+  merged.pickupAddressLabel =
+    composePickupAddressLabel(merged) ||
+    DEFAULT_DELIVERY_SETTINGS.pickupAddressLabel;
+  return merged;
 }
 
 /**
