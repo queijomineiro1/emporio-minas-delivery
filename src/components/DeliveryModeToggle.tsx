@@ -48,9 +48,13 @@ const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
     );
   }
 
+  // Variante compacta: vive na barra clara (#FAF7F2) do Header, por isso
+  // usa texto escuro. Texto branco aqui ficava invisível sobre o fundo
+  // claro (a opção não selecionada sumia). A selecionada mantém o fundo
+  // dourado, mas com texto escuro, que é o que tem contraste sobre ele.
   return (
     <div
-      className="flex items-center gap-1 rounded-full bg-white/10 p-1"
+      className="flex items-center gap-1 rounded-full bg-white border border-[#EAE2D5] shadow-xs p-1"
       role="group"
       aria-label="Modo de entrega"
     >
@@ -61,14 +65,14 @@ const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
           onClick={() => setMode(value)}
           aria-pressed={mode === value}
           className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
-            mode === value ? "bg-[#C98D1B] text-white" : "text-white/80 hover:text-white"
+            mode === value ? "bg-[#C98D1B] text-[#1A1613]" : "text-[#786C60] hover:text-[#1A1613]"
           }`}
         >
           <Icon size={13} />
           {label}
         </button>
       ))}
-      <span className="hidden md:inline pl-1 pr-2 text-[11px] text-white/60">
+      <span className="hidden md:inline pl-1 pr-2 text-[11px] text-[#786C60]">
         {settings.openingHoursLabel}
       </span>
     </div>

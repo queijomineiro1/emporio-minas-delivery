@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { ShoppingCart, Heart, Star } from "lucide-react";
+import { ShoppingCart, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@/types";
@@ -20,9 +20,6 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const outOfStock = product.stock <= 0;
-
-  // Review count based on product id for consistency
-  const reviewCount = 45 + (((typeof product.id === "number" ? product.id : 1) * 17) % 110);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -106,17 +103,8 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
             <p className="text-[11px] text-[#786C60] mt-0.5">{product.weight}</p>
           )}
 
-          {/* Rating Stars */}
-          <div className="flex items-center gap-1 mt-1.5">
-            <div className="flex text-[#C98D1B]">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Star key={i} size={13} className="fill-[#C98D1B]" />
-              ))}
-            </div>
-            <span className="text-[11px] text-[#786C60] font-medium">({reviewCount})</span>
-          </div>
-
-          {/* Price */}
+          {/* Preço (sem avaliação: não há avaliação real dos produtos,
+              por isso o card não mostra estrelas nem contagem) */}
           <div className="mt-2.5 mb-3">
             {product.sale_price != null && Number(product.sale_price) > 0 ? (
               <div className="flex items-baseline gap-1.5">
