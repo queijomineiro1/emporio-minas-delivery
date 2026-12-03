@@ -44,18 +44,17 @@ export type DeliveryOrderStatus =
   | "Preparando"
   | "Pronto"
   | "Saiu P/ Entrega"
-  | "Entregue"
   | "Entregue & Pendente"
   | "Entregue & Pago"
   | "Cancelado"
   | "Excluído";
 
+/** A lista canônica: exatamente 8 status, um valor por rótulo. */
 export const DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
   "Aceito",
   "Preparando",
   "Pronto",
   "Saiu P/ Entrega",
-  "Entregue",
   "Entregue & Pendente",
   "Entregue & Pago",
   "Cancelado",
@@ -88,8 +87,18 @@ export function normalizeDeliveryOrderStatus(status: unknown): DeliveryOrderStat
   return "Aceito";
 }
 
+export type DeliveryOrderOrigin = "catalogo" | "painel" | "whatsapp";
+
+export const DELIVERY_ORDER_ORIGINS: Array<{ value: DeliveryOrderOrigin; label: string }> = [
+  { value: "catalogo", label: "Catálogo" },
+  { value: "painel", label: "Painel Lojista" },
+  { value: "whatsapp", label: "WhatsApp" },
+];
+
 export interface DeliveryOrder {
   code: string;
+  /** Canal de origem do pedido. Pedidos antigos (sem o campo) são Catálogo. */
+  origin?: DeliveryOrderOrigin;
   // Status inicial do pedido no delivery, igual ao primeiro status
   // do fluxo do painel lojista ("Aceito"). O status pode avançar no
   // painel do admin; a mudança fica salva neste navegador.

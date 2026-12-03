@@ -1,31 +1,33 @@
 // ─────────────────────────────────────────────────────────────────
-// Modelo unificado de pedidos do painel do delivery.
+// Modelo de pedidos do painel do delivery — SÓ delivery.
 //
-// Estrutura primeiro: os pedidos do delivery (localStorage, checkout
-// do delivery) e os pedidos da loja (Supabase, e-commerce) viram uma
-// só lista, no formato da tabela "Ver Pedidos" do painel lojista
-// observado (CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL / STATUS /
-// AÇÃO). O fluxo de status é o do painel lojista observado ao vivo
-// em 03/12/2026: Aceito, Preparando, Pronto, Saiu P/ Entrega,
-// Entregue (& Pendente / & Pago), Cancelado e Excluído. Nada aqui
-// inventa dado: só normaliza e agrega o que já existe nas duas fontes.
+// O painel é exclusivo do delivery: os pedidos da loja (Supabase,
+// e-commerce) NÃO entram mais aqui. A lista vem só dos pedidos do
+// delivery (localStorage, checkout do delivery), no formato da
+// tabela "Ver Pedidos" do painel lojista observado (CÓDIGO / DATA /
+// ORIGEM / CLIENTE / TOTAL / STATUS / AÇÃO). O fluxo de status é o
+// do painel lojista observado ao vivo em 03/12/2026, com UMA lista
+// canônica de 8 status (Aceito, Preparando, Pronto, Saiu P/ Entrega,
+// Entregue & Pendente, Entregue & Pago, Cancelado, Excluído), cada
+// um com um único valor — nenhum rótulo repetido no filtro nem no
+// seletor. Nada aqui inventa dado: só normaliza e agrega o que já
+// existe nos pedidos do delivery.
 // ─────────────────────────────────────────────────────────────────
 import {
   DELIVERY_PAYMENT_LABELS,
   loadDeliveryOrders,
   type DeliveryOrder,
-  type DeliveryOrderStatus,
+  type DeliveryOrderOrigin,
 } from "@/lib/deliveryOrder";
 import { formatBRL } from "@/config/delivery";
 
-export type OrderSource = "delivery" | "loja";
+export type OrderSource = "delivery";
 
 export type UnifiedOrderStatus =
   | "Aceito"
   | "Preparando"
   | "Pronto"
   | "Saiu P/ Entrega"
-  | "Entregue"
   | "Entregue & Pendente"
   | "Entregue & Pago"
   | "Cancelado"
@@ -42,12 +44,14 @@ export interface UnifiedOrderItem {
 }
 
 export interface UnifiedOrder {
-  /** Chave estável da linha: delivery usa o código, loja usa "loja-<id>". */
+  /** Chave estável da linha: o código do pedido do delivery. */
   key: string;
   code: string;
   source: OrderSource;
-  /** Origem exibida na tabela: Catálogo (delivery) ou Loja. */
+  /** Origem exibida na tabela: Catálogo, Painel Lojista ou WhatsApp. */
   origin: string;
+  /** Canal de origem, para o filtro (só delivery). */
+  originKey: DeliveryOrderOrigin;
   createdAt: string;
   customerName: string;
   customerPhone: string;
@@ -70,46 +74,19 @@ export interface UnifiedOrder {
   employeeName?: string;
   scheduledAt: string | null;
   addressText: string;
-  /** Pedido cru do delivery (só quando source = delivery). */
+  /** Pedido cru do delivery. */
   deliveryOrder?: DeliveryOrder;
-  /** Pedido cru da loja (só quando source = loja). */
-  storeOrder?: any;
 }
 
-// ── Mapeamento de status da loja (Supabase) para o vocabulário do delivery ──
-export const STORE_STATUS_MAP: Record<string, UnifiedOrderStatus> = {
-  pending: "Aceito",
-  pending_payment: "Aceito",
-  paid: "Aceito",
-  confirmed: "Aceito",
-  preparing: "Preparando",
-  shipped: "Saiu P/ Entrega",
-  delivered: "Entregue & Pago",
-  cancelled: "Cancelado",
-  payment_failed: "Cancelado",
-  refunded: "Excluído",
-};
-
-export const STORE_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "pending", label: "Aceito" },
-  { value: "pending_payment", label: "Aceito" },
-  { value: "paid", label: "Aceito" },
-  { value: "confirmed", label: "Aceito" },
-  { value: "preparing", label: "Preparando" },
-  { value: "shipped", label: "Saiu P/ Entrega" },
-  { value: "delivered", label: "Entregue & Pago" },
-  { value: "cancelled", label: "Cancelado" },
-];
-
-const STORE_PAYMENT_LABELS: Record<string, string> = {
-  pix: "Pix",
-  credit_card: "Cartão de Crédito",
-  debit_card: "Cartão de Débito",
-  boleto: "Boleto",
-  dinheiro: "Dinheiro",
+// ── Origem do pedido (só delivery) ──
+const ORIGIN_LABELS: Record<DeliveryOrderOrigin, string> = {
+  catalogo: "Catálogo",
+  painel: "Painel Lojista",
+  whatsapp: "WhatsApp",
 };
 
 export function unifyDeliveryOrder(o: DeliveryOrder): UnifiedOrder {
+  const originKey: DeliveryOrderOrigin = o.origin || "catalogo";
   const addressText =
     o.mode === "retirada"
       ? "Retirada no local"
@@ -122,7 +99,8 @@ export function unifyDeliveryOrder(o: DeliveryOrder): UnifiedOrder {
     key: o.code,
     code: o.code,
     source: "delivery",
-    origin: "Catálogo",
+    origin: ORIGIN_LABELS[originKey],
+    originKey,
     createdAt: o.createdAt,
     customerName: o.customerName,
     customerPhone: o.customerPhone,
@@ -155,63 +133,9 @@ export function unifyDeliveryOrder(o: DeliveryOrder): UnifiedOrder {
   };
 }
 
-export function unifyStoreOrder(o: any, profileName?: string): UnifiedOrder {
-  const rawStatus = String(o.status || "pending");
-  const mode: "entrega" | "retirada" =
-    o.shipping_method_name && /retirada|balc[oã]o/i.test(o.shipping_method_name)
-      ? "retirada"
-      : "entrega";
-  const addressText =
-    o.shipping_street || o.shipping_city
-      ? [
-          o.shipping_street,
-          o.shipping_number && `nº ${o.shipping_number}`,
-          o.shipping_complement,
-        ]
-          .filter(Boolean)
-          .join(", ") +
-        " — " +
-        [o.shipping_neighborhood, o.shipping_city, o.shipping_state]
-          .filter(Boolean)
-          .join(" — ") +
-        (o.shipping_cep ? ` · CEP ${o.shipping_cep}` : "")
-      : "Endereço não informado";
-  return {
-    key: `loja-${o.id}`,
-    code: o.order_number || `Pedido #${o.id}`,
-    source: "loja",
-    origin: "Loja",
-    createdAt: o.created_at,
-    customerName: profileName || "Cliente da loja",
-    customerPhone: "",
-    mode,
-    modeLabel: mode === "entrega" ? "Entrega" : "Retirada",
-    payment: STORE_PAYMENT_LABELS[o.payment_method] || o.payment_method || "—",
-    paymentKey: o.payment_method || "",
-    subtotal: Number(o.subtotal) || 0,
-    deliveryFee: Number(o.delivery_fee) || 0,
-    discount: Number(o.discount) || 0,
-    total: Number(o.total) || 0,
-    notes: o.notes,
-    status: STORE_STATUS_MAP[rawStatus] || "Aceito",
-    rawStatus,
-    items: [],
-    scheduledAt: null,
-    addressText,
-    storeOrder: o,
-  };
-}
-
-/** Junta as duas fontes numa só lista, mais recentes primeiro. */
-export function unifyOrders(
-  delivery: DeliveryOrder[],
-  store: any[],
-  profileNames: Record<string, string> = {}
-): UnifiedOrder[] {
-  const list: UnifiedOrder[] = [
-    ...delivery.map(unifyDeliveryOrder),
-    ...store.map((o) => unifyStoreOrder(o, profileNames[o.user_id])),
-  ];
+/** Só os pedidos do delivery, mais recentes primeiro. */
+export function unifyOrders(delivery: DeliveryOrder[]): UnifiedOrder[] {
+  const list: UnifiedOrder[] = delivery.map(unifyDeliveryOrder);
   return list.sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
@@ -288,7 +212,7 @@ export interface OverviewStats {
 
 export function overviewStats(orders: UnifiedOrder[]): OverviewStats {
   const completed = orders.filter(
-    (o) => o.status === "Entregue" || o.status === "Entregue & Pendente" || o.status === "Entregue & Pago"
+    (o) => o.status === "Entregue & Pendente" || o.status === "Entregue & Pago"
   );
   const cancelled = orders.filter(
     (o) => o.status === "Cancelado" || o.status === "Excluído"

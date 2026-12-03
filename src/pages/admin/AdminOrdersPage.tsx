@@ -8,17 +8,20 @@
 // & Pendente, Entregue & Pago, Cancelado, Excluído — na lista, os
 // dois "Entregue" aparecem só como "Entregue"), botões de ação por
 // pedido (ver, editar, imprimir, WhatsApp, copiar código, excluir),
-// paginação e botão Monitor (KDS). O detalhe do pedido NÃO tem
-// funcionário responsável nem tempo de preparo, igual ao modelo:
-// número, data/hora, modo, origem, pagamento, itens com descrição,
-// subtotal/total e os botões Imprimir Pedido e Enviar no WhatsApp.
-// Identidade Empório (dourado/creme/vermelho) no lugar do laranja
-// do modelo. Sem Comandas/Mesas, sem Caixa: só delivery (Entrega/Retirada).
+// paginação. O detalhe do pedido NÃO tem funcionário responsável
+// nem tempo de preparo, igual ao modelo: número, data/hora, modo,
+// origem, pagamento, itens com descrição, subtotal/total e os
+// botões Imprimir Pedido e Enviar no WhatsApp. Identidade Empório
+// (dourado/creme/vermelho) no lugar do laranja do modelo. Sem
+// Comandas/Mesas, sem Caixa, sem KDS: só delivery (Entrega/Retirada).
+// SÓ pedidos do delivery: os pedidos da loja (e-commerce) não entram
+// neste painel. Status canônicos, um valor por rótulo: Aceito,
+// Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue
+// & Pago, Cancelado, Excluído — nenhum repetido no filtro nem no seletor.
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
-  RefreshCw, List, LayoutGrid, Settings2, Monitor, ChevronLeft,
+  RefreshCw, List, LayoutGrid, Settings2, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2, XCircle,
   Hourglass, Bike, BadgeCheck, SlidersHorizontal,
 } from "lucide-react";
@@ -32,8 +35,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
-import { getOrders, updateOrderStatus, deleteOrder, getCustomers } from "@/services/adminService";
 import { useToast } from "@/hooks/use-toast";
 import {
   DELIVERY_ORDER_STATUSES,
@@ -46,7 +47,6 @@ import {
   type DeliveryOrderStatus,
 } from "@/lib/deliveryOrder";
 import {
-  STORE_STATUS_OPTIONS,
   byStatus,
   inPeriod,
   unifyOrders,
@@ -66,38 +66,13 @@ const statusMeta: Record<UnifiedOrderStatus, { label: string; cls: string; icon:
   "Preparando": { label: "Preparando", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: Hourglass },
   "Pronto": { label: "Pronto", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: CheckCircle2 },
   "Saiu P/ Entrega": { label: "Saiu P/ Entrega", cls: "bg-sky-100 text-sky-800 border-sky-200", icon: Bike },
-  "Entregue": { label: "Entregue", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: BadgeCheck },
   "Entregue & Pendente": { label: "Entregue", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: BadgeCheck },
   "Entregue & Pago": { label: "Entregue", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: BadgeCheck },
   "Cancelado": { label: "Cancelado", cls: "bg-red-100 text-red-800 border-red-200", icon: XCircle },
   "Excluído": { label: "Excluído", cls: "bg-zinc-100 text-zinc-600 border-zinc-200", icon: Trash2 },
 };
 
-const methodLabels: Record<string, string> = {
-  pix: "Pix",
-  credit_card: "Cartão de Crédito",
-  debit_card: "Cartão de Débito",
-  boleto: "Boleto",
-};
-
 const formatPrice = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
-
-type OrderItem = {
-  id: number;
-  product_name: string;
-  quantity: number;
-  unit_price: number;
-  total_price: number;
-};
-
-type PaymentTx = {
-  external_id: string;
-  gateway: string;
-  method: string;
-  status: string;
-  amount: number;
-  created_at: string;
-};
 
 interface OrdersSettings {
   viewType: "table" | "cards";
@@ -135,8 +110,6 @@ function fmtDateTime(iso: string) {
 
 export default function AdminOrdersPage() {
   const { toast } = useToast();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<PeriodKey>("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -149,27 +122,12 @@ export default function AdminOrdersPage() {
   const [page, setPage] = useState(1);
 
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
-  const [storeOrders, setStoreOrders] = useState<any[]>([]);
-  const [profileNames, setProfileNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
-  const [detailOrder, setDetailOrder] = useState<any | null>(null);
-  const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
-  const [paymentTx, setPaymentTx] = useState<PaymentTx | null>(null);
-  const [profileName, setProfileName] = useState("");
-  const [loadingDetail, setLoadingDetail] = useState(false);
   const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
 
   const reload = () => {
     setDeliveryOrders(loadDeliveryOrders());
-    getOrders().then((r) => setStoreOrders(r.data || []));
-    getCustomers().then((r) => {
-      const map: Record<string, string> = {};
-      (r.data || []).forEach((c: any) => {
-        map[c.id] = c.full_name || c.email || "Cliente da loja";
-      });
-      setProfileNames(map);
-    });
   };
 
   useEffect(() => {
@@ -185,14 +143,6 @@ export default function AdminOrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.autoRefreshSeconds]);
 
-  // Link direto do KDS (?code=...): abre o detalhe do pedido.
-  useEffect(() => {
-    const code = searchParams.get("code");
-    if (!code) return;
-    const found = loadDeliveryOrders().find((o) => o.code === code);
-    if (found) setDeliveryDetail(found);
-  }, [searchParams]);
-
   const saveSettings = (patch: Partial<OrdersSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
@@ -206,8 +156,8 @@ export default function AdminOrdersPage() {
   };
 
   const unified = useMemo(
-    () => unifyOrders(deliveryOrders, storeOrders, profileNames),
-    [deliveryOrders, storeOrders, profileNames]
+    () => unifyOrders(deliveryOrders),
+    [deliveryOrders]
   );
 
   const filtered = useMemo(() => {
@@ -220,9 +170,7 @@ export default function AdminOrdersPage() {
         o.customerPhone.replace(/\D/g, "").includes(q.replace(/\D/g, ""));
       const matchStatus = statusFilter === "all" || o.status === statusFilter;
       const matchOrigin =
-        originFilter === "all" ||
-        (originFilter === "catalogo" && o.source === "delivery") ||
-        (originFilter === "loja" && o.source === "loja");
+        originFilter === "all" || o.originKey === originFilter;
       const matchMode = modeFilter === "all" || o.mode === modeFilter;
       const matchPayment = paymentFilter === "all" || o.paymentKey === paymentFilter;
       return matchSearch && matchStatus && matchOrigin && matchMode && matchPayment && inPeriod(o.createdAt, period);
@@ -235,51 +183,23 @@ export default function AdminOrdersPage() {
   const statusCounts = useMemo(() => byStatus(filtered), [filtered]);
 
   const handleStatusChange = (row: UnifiedOrder, newStatus: string) => {
-    if (row.source === "delivery") {
-      const s = newStatus as DeliveryOrderStatus;
-      updateDeliveryOrderStatus(row.code, s);
-      setDeliveryOrders((prev) =>
-        prev.map((o) => (o.code === row.code ? { ...o, status: s } : o))
-      );
-      setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status: s } : prev));
-    } else {
-      updateOrderStatus(row.storeOrder.id, newStatus).then(({ error }) => {
-        if (error) {
-          toast({ title: "Erro", description: error, variant: "destructive" });
-          return;
-        }
-        toast({ title: "Status atualizado!" });
-      });
-      setStoreOrders((prev) =>
-        prev.map((o) => (o.id === row.storeOrder.id ? { ...o, status: newStatus } : o))
-      );
-      if (detailOrder?.id === row.storeOrder.id) {
-        setDetailOrder({ ...detailOrder, status: newStatus });
-      }
-      return;
-    }
+    const status = newStatus as DeliveryOrderStatus;
+    updateDeliveryOrderStatus(row.code, status);
+    setDeliveryOrders((prev) =>
+      prev.map((o) => (o.code === row.code ? { ...o, status } : o))
+    );
+    setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status } : prev));
     toast({ title: "Status atualizado!" });
   };
 
   const handleDelete = (row: UnifiedOrder) => {
-    if (row.source === "delivery") {
-      if (!confirm(`Excluir o pedido ${row.code}? Ele ficará com o status Excluído.`)) return;
-      deleteDeliveryOrder(row.code);
-      setDeliveryOrders((prev) =>
-        prev.map((o) => (o.code === row.code ? { ...o, status: "Excluído" as DeliveryOrderStatus } : o))
-      );
-      setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status: "Excluído" as DeliveryOrderStatus } : prev));
-      toast({ title: "Pedido excluído!" });
-      return;
-    }
-    deleteOrder(row.storeOrder.id).then(({ error }) => {
-      if (error) {
-        toast({ title: "Erro ao excluir", description: error, variant: "destructive" });
-        return;
-      }
-      setStoreOrders((prev) => prev.filter((x) => x.id !== row.storeOrder.id));
-      toast({ title: "Pedido excluído!" });
-    });
+    if (!confirm(`Excluir o pedido ${row.code}? Ele ficará com o status Excluído.`)) return;
+    deleteDeliveryOrder(row.code);
+    setDeliveryOrders((prev) =>
+      prev.map((o) => (o.code === row.code ? { ...o, status: "Excluído" as DeliveryOrderStatus } : o))
+    );
+    setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status: "Excluído" as DeliveryOrderStatus } : prev));
+    toast({ title: "Pedido excluído!" });
   };
 
   const handleCopyCode = (code: string) => {
@@ -294,42 +214,20 @@ export default function AdminOrdersPage() {
     });
   };
 
-  const openStoreDetail = async (row: UnifiedOrder) => {
-    const order = row.storeOrder;
-    setDetailOrder(order);
-    setLoadingDetail(true);
-    setOrderItems([]);
-    setPaymentTx(null);
-    setProfileName("");
-    const [itemsRes, txRes, profileRes] = await Promise.all([
-      supabase.from("order_items").select("*").eq("order_id", order.id),
-      supabase.from("payment_transactions").select("*").eq("order_id", order.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      order.user_id
-        ? supabase.from("profiles").select("full_name, email, phone").eq("id", order.user_id).maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-    if (itemsRes.data) setOrderItems(itemsRes.data as OrderItem[]);
-    if (txRes.data) setPaymentTx(txRes.data as PaymentTx);
-    if (profileRes.data) setProfileName((profileRes.data as any).full_name || (profileRes.data as any).email || "—");
-    setLoadingDetail(false);
-  };
-
   const openRowDetail = (row: UnifiedOrder) => {
-    if (row.source === "delivery" && row.deliveryOrder) setDeliveryDetail(row.deliveryOrder);
-    else openStoreDetail(row);
+    if (row.deliveryOrder) setDeliveryDetail(row.deliveryOrder);
   };
 
-  const statusOptions = (row: UnifiedOrder) =>
-    row.source === "delivery"
-      ? DELIVERY_ORDER_STATUSES.map((s) => ({ value: s, label: s }))
-      : STORE_STATUS_OPTIONS;
-
+  // Uma só lista canônica de status: no menu de opções aparece o
+  // nome completo de cada um (nunca dois com o mesmo rótulo); na
+  // pílula da linha, "Entregue & Pendente" e "Entregue & Pago"
+  // aparecem só como "Entregue", igual ao modelo.
   const renderStatusSelect = (row: UnifiedOrder) => {
     const meta = statusMeta[row.status];
     const Icon = meta.icon;
     return (
       <Select
-        value={row.source === "delivery" ? row.status : row.rawStatus}
+        value={row.status}
         onValueChange={(v) => handleStatusChange(row, v)}
       >
         <SelectTrigger
@@ -339,9 +237,9 @@ export default function AdminOrdersPage() {
           <span>{meta.label}</span>
         </SelectTrigger>
         <SelectContent>
-          {statusOptions(row).map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
+          {DELIVERY_ORDER_STATUSES.map((st) => (
+            <SelectItem key={st} value={st}>
+              {st}
             </SelectItem>
           ))}
         </SelectContent>
@@ -350,10 +248,7 @@ export default function AdminOrdersPage() {
   };
 
   const renderActions = (row: UnifiedOrder) => {
-    const waUrl =
-      row.source === "delivery" && row.deliveryOrder
-        ? buildWhatsAppUrl(row.deliveryOrder)
-        : null;
+    const waUrl = row.deliveryOrder ? buildWhatsAppUrl(row.deliveryOrder) : null;
     return (
       <div className="flex items-center gap-1">
         <Button
@@ -395,9 +290,9 @@ export default function AdminOrdersPage() {
           <Button
             size="icon"
             className="h-8 w-8 rounded-md bg-green-500/40 text-white"
-            title="WhatsApp indisponível: telefone do cliente não está nesta lista"
+            title="WhatsApp indisponível: número de WhatsApp do delivery não configurado"
             onClick={() =>
-              toast({ title: "WhatsApp indisponível", description: "O telefone deste cliente não está nesta lista. Abra o detalhe do pedido para ver os dados." })
+              toast({ title: "WhatsApp indisponível", description: "Configure o número de WhatsApp do delivery em Definições." })
             }
           >
             <MessageCircle className="h-3.5 w-3.5" />
@@ -523,7 +418,7 @@ export default function AdminOrdersPage() {
                 <SelectContent>
                   <SelectItem value="all">Todos os status</SelectItem>
                   {DELIVERY_ORDER_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>{statusMeta[s].label}</SelectItem>
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -534,8 +429,9 @@ export default function AdminOrdersPage() {
                 <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas as origens</SelectItem>
-                  <SelectItem value="catalogo">Catálogo (delivery)</SelectItem>
-                  <SelectItem value="loja">Loja</SelectItem>
+                  <SelectItem value="catalogo">Catálogo</SelectItem>
+                  <SelectItem value="painel">Painel Lojista</SelectItem>
+                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -559,10 +455,6 @@ export default function AdminOrdersPage() {
                   <SelectItem value="dinheiro">Dinheiro</SelectItem>
                   <SelectItem value="cartao_maquininha">Cartão na maquininha</SelectItem>
                   <SelectItem value="online">Online</SelectItem>
-                  <SelectItem value="pix">Pix</SelectItem>
-                  <SelectItem value="credit_card">Cartão de Crédito</SelectItem>
-                  <SelectItem value="debit_card">Cartão de Débito</SelectItem>
-                  <SelectItem value="boleto">Boleto</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -655,7 +547,7 @@ export default function AdminOrdersPage() {
         </Card>
       )}
 
-      {/* Paginação + Monitor, no modelo do painel lojista. */}
+      {/* Paginação, no modelo do painel lojista. */}
       <div className="flex items-center justify-center gap-1 pt-1">
         <Button variant="ghost" size="icon" disabled={currentPage <= 1} onClick={() => setPage(1)} title="Primeira página">
           <ChevronsLeft className="h-4 w-4" />
@@ -683,134 +575,10 @@ export default function AdminOrdersPage() {
           <ChevronsRight className="h-4 w-4" />
         </Button>
       </div>
-      <div className="flex justify-center">
-        <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => navigate("/painel/admin/kds")}>
-          <Monitor className="h-4 w-4 mr-2" /> Monitor
-        </Button>
-      </div>
       <p className="text-xs text-muted-foreground text-center">
-        Pedidos do delivery ficam salvos neste navegador; pedidos da loja vêm do Supabase.
-        A mudança de status do delivery não vai ao Supabase nem à impressora.
+        Só pedidos do delivery, salvos neste navegador. A mudança de
+        status não vai ao Supabase nem à impressora.
       </p>
-
-      {/* Detalhe do pedido da loja (Supabase) */}
-      <Dialog open={!!detailOrder} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Pedido {detailOrder?.order_number}</DialogTitle>
-          </DialogHeader>
-          {detailOrder && (
-            <div className="space-y-5 text-sm">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <Detail label="Cliente" value={profileName || "—"} />
-                <Detail label="Data" value={new Date(detailOrder.created_at).toLocaleString("pt-BR")} />
-                <Detail label="Status">
-                  <Select
-                    value={detailOrder.status}
-                    onValueChange={(v) => {
-                      updateOrderStatus(detailOrder.id, v).then(({ error }) => {
-                        if (error) {
-                          toast({ title: "Erro", description: error, variant: "destructive" });
-                          return;
-                        }
-                        toast({ title: "Status atualizado!" });
-                      });
-                      setStoreOrders((prev) => prev.map((o) => (o.id === detailOrder.id ? { ...o, status: v } : o)));
-                      setDetailOrder({ ...detailOrder, status: v });
-                    }}
-                  >
-                    <SelectTrigger className="h-8 text-xs w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STORE_STATUS_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Detail>
-              </div>
-              <Separator />
-              <div>
-                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Itens do Pedido</p>
-                {loadingDetail ? (
-                  <p className="text-muted-foreground text-xs">Carregando...</p>
-                ) : orderItems.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">Nenhum item.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {orderItems.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
-                        <div>
-                          <p className="font-medium text-sm">{item.product_name}</p>
-                          <p className="text-xs text-muted-foreground">Qtd: {item.quantity} × {formatPrice(Number(item.unit_price))}</p>
-                        </div>
-                        <span className="font-medium">{formatPrice(Number(item.total_price))}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <Separator />
-              <div className="space-y-1">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span>{formatPrice(Number(detailOrder.subtotal))}</span>
-                </div>
-                {Number(detailOrder.discount) > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Desconto</span>
-                    <span className="text-accent">-{formatPrice(Number(detailOrder.discount))}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Frete</span>
-                  <span>{Number(detailOrder.delivery_fee) > 0 ? formatPrice(Number(detailOrder.delivery_fee)) : "Grátis"}</span>
-                </div>
-                <div className="flex justify-between font-semibold text-base pt-1 border-t">
-                  <span>Total</span>
-                  <span>{formatPrice(Number(detailOrder.total))}</span>
-                </div>
-              </div>
-              <Separator />
-              <div>
-                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Pagamento</p>
-                {paymentTx ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 bg-muted/30 rounded-lg p-3">
-                    <Detail label="Gateway" value={paymentTx.gateway === "mercado_pago" ? "Mercado Pago" : paymentTx.gateway} />
-                    <Detail label="Método" value={methodLabels[paymentTx.method] || paymentTx.method} />
-                    <Detail label="Status Pgto">
-                      <Badge variant={paymentTx.status === "approved" ? "default" : paymentTx.status === "rejected" || paymentTx.status === "cancelled" ? "destructive" : "secondary"}>
-                        {paymentTx.status === "approved" ? "Aprovado" : paymentTx.status === "pending" ? "Pendente" : paymentTx.status === "rejected" ? "Recusado" : paymentTx.status}
-                      </Badge>
-                    </Detail>
-                    <Detail label="Valor Pago" value={formatPrice(Number(paymentTx.amount))} />
-                    <Detail label="ID Transação" value={paymentTx.external_id || "—"} mono />
-                    <Detail label="Data Pgto" value={new Date(paymentTx.created_at).toLocaleString("pt-BR")} />
-                  </div>
-                ) : (
-                  <div className="bg-muted/30 rounded-lg p-3">
-                    <p className="text-xs text-muted-foreground">
-                      {detailOrder.payment_method
-                        ? `Método: ${methodLabels[detailOrder.payment_method] || detailOrder.payment_method} — Sem transação registrada`
-                        : "Nenhuma informação de pagamento disponível."}
-                    </p>
-                  </div>
-                )}
-              </div>
-              {detailOrder.notes && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-1 uppercase tracking-wider">Observações</p>
-                    <p className="text-sm">{detailOrder.notes}</p>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Detalhe do pedido do delivery (origem: este navegador) */}
       <Dialog open={!!deliveryDetail} onOpenChange={(open) => !open && setDeliveryDetail(null)}>
@@ -842,7 +610,7 @@ export default function AdminOrdersPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {DELIVERY_ORDER_STATUSES.map((s) => (
-                        <SelectItem key={s} value={s}>{statusMeta[s].label}</SelectItem>
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
