@@ -2,9 +2,12 @@
 // novo, no modelo do delivery digital: a lista verifica pedidos a
 // cada 30 s (respeitando o toggle de atualização automática); quando
 // chega um pedido novo, a linha fica destacada e piscando em dourado
-// com o selo NOVO e toca um bipe (Web Audio API, sem arquivo externo),
-// respeitando os toggles de som e notificação das Definições da tela.
-// O destaque some ao abrir o pedido ou mudar o status.
+// com o selo NOVO, aparece o aviso "Novo pedido!" e toca o som de
+// alerta escolhido (6 opções em Web Audio API, sem arquivo externo),
+// em LOOP a cada 4 s até alguém dar andamento no pedido (abrir ou
+// mudar o status) ou desligar som/notificação. O destaque some ao
+// abrir o pedido ou mudar o status. Ganho de pico 0,6 (o bipe anterior
+// usava 0,15 e foi considerado fraco).
 //
 // Estrutura replicada do painel lojista observado ao vivo em
 // 03/12/2026: uma só tabela CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL /
@@ -29,7 +32,7 @@ import {
   Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
   RefreshCw, List, LayoutGrid, Settings2, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2, XCircle,
-  Hourglass, Bike, BadgeCheck, SlidersHorizontal, Volume2,
+  Hourglass, Bike, BadgeCheck, SlidersHorizontal, Volume2, Play,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -87,6 +90,7 @@ interface OrdersSettings {
   showClientName: boolean;
   sound: boolean;
   notifyNew: boolean;
+  alertSound: string;
 }
 
 const SETTINGS_KEY = "emporio-admin-orders-settings";
@@ -97,6 +101,7 @@ const DEFAULT_SETTINGS: OrdersSettings = {
   showClientName: true,
   sound: true,
   notifyNew: true,
+  alertSound: "duplo",
 };
 
 function loadSettings(): OrdersSettings {
@@ -144,12 +149,29 @@ export default function AdminOrdersPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Bipe de alerta com Web Audio API: dois bipes (lá e si), sem arquivo
-  // externo e sem asset no build. O navegador só deixa o som tocar
-  // depois que o usuário já interagiu com a página (um clique qualquer);
-  // antes disso o contexto fica suspenso e o destaque visual continua.
-  const playAlertSound = () => {
+  // Sons de alerta (Web Audio API, sem arquivo externo nem asset no
+  // build): 6 opções bem diferentes para o Cristiano testar e escolher
+  // o padrão nas Definições. Cada som é uma lista de notas
+  // {frequência, início em segundos, duração}. Ganho de pico 0,6 — o
+  // bipe anterior usava 0,15 e foi considerado fraco — com ataque e
+  // decaimento suaves (0,02 s / fim da nota) para não estourar.
+  type AlertNote = { freq: number; at: number; dur: number };
+  const ALERT_SOUNDS: Array<{ id: string; name: string; hint: string; notes: AlertNote[] }> = [
+    { id: "duplo", name: "Bipe duplo", hint: "O atual: lá e si, dois bipes", notes: [{ freq: 880, at: 0, dur: 0.2 }, { freq: 1174.66, at: 0.22, dur: 0.2 }] },
+    { id: "triplo", name: "Bipe triplo agudo", hint: "Três bipes curtos e agudos", notes: [{ freq: 1318.51, at: 0, dur: 0.12 }, { freq: 1567.98, at: 0.15, dur: 0.12 }, { freq: 2093, at: 0.3, dur: 0.15 }] },
+    { id: "longo", name: "Sinal longo", hint: "Um tom único e longo (dó, 0,9 s)", notes: [{ freq: 1046.5, at: 0, dur: 0.9 }] },
+    { id: "alternado", name: "Dois tons alternados", hint: "Sol e dó alternando 4 vezes", notes: [{ freq: 783.99, at: 0, dur: 0.18 }, { freq: 1046.5, at: 0.2, dur: 0.18 }, { freq: 783.99, at: 0.4, dur: 0.18 }, { freq: 1046.5, at: 0.6, dur: 0.18 }] },
+    { id: "campainha", name: "Campainha (3 notas)", hint: "Dó, mi e sol em sequência", notes: [{ freq: 523.25, at: 0, dur: 0.3 }, { freq: 659.25, at: 0.25, dur: 0.3 }, { freq: 783.99, at: 0.5, dur: 0.35 }] },
+    { id: "alarme", name: "Alarme suave (2 notas)", hint: "Lá e ré sustenido, duas vezes", notes: [{ freq: 440, at: 0, dur: 0.4 }, { freq: 554.37, at: 0.45, dur: 0.4 }, { freq: 440, at: 0.9, dur: 0.4 }, { freq: 554.37, at: 1.35, dur: 0.4 }] },
+  ];
+
+  // Toca o padrão de um som (uma vez). O navegador só deixa o som
+  // tocar depois que o usuário já interagiu com a página (um clique
+  // qualquer); antes disso o contexto fica suspenso e o destaque
+  // visual continua.
+  const playSoundPattern = (soundId: string) => {
     try {
+      const sound = ALERT_SOUNDS.find((s) => s.id === soundId) ?? ALERT_SOUNDS[0];
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -157,23 +179,61 @@ export default function AdminOrdersPage() {
       if (!audioCtxRef.current) audioCtxRef.current = new AC();
       const ctx = audioCtxRef.current;
       if (ctx.state === "suspended") void ctx.resume();
-      [880, 1174.66].forEach((freq, i) => {
+      for (const note of sound.notes) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.value = freq;
-        const t0 = ctx.currentTime + i * 0.22;
+        osc.frequency.value = note.freq;
+        const t0 = ctx.currentTime + note.at;
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + note.dur);
         osc.connect(gain).connect(ctx.destination);
         osc.start(t0);
-        osc.stop(t0 + 0.22);
-      });
+        osc.stop(t0 + note.dur + 0.05);
+      }
     } catch {
       // Sem áudio neste navegador: o destaque visual continua.
     }
   };
+
+  // Toca o som selecionado nas Definições (padrão: "duplo").
+  const playAlertSound = (soundId?: string) => {
+    playSoundPattern(soundId ?? settingsRef.current.alertSound ?? "duplo");
+  };
+
+  // Loop ininterrupto do alerta: enquanto houver pedido novo sem
+  // andamento, o som selecionado repete a cada 4 s. Só existe um
+  // intervalo por vez — se outro pedido novo chegar com o loop já
+  // tocando, nada é duplicado. O loop para quando o último pedido
+  // novo é aberto, tem o status mudado/excluído, ou quando som ou
+  // notificação é desligado nas Definições (ver o efeito abaixo).
+  const alertLoopRef = useRef<number | null>(null);
+  const stopAlertLoop = () => {
+    if (alertLoopRef.current !== null) {
+      window.clearInterval(alertLoopRef.current);
+      alertLoopRef.current = null;
+    }
+  };
+  const startAlertLoop = () => {
+    if (alertLoopRef.current !== null) return;
+    const s = settingsRef.current;
+    if (!s.notifyNew || !s.sound) return;
+    playAlertSound();
+    alertLoopRef.current = window.setInterval(() => {
+      playAlertSound();
+    }, 4000);
+  };
+
+  useEffect(() => {
+    if (newOrderCodes.length > 0 && settings.notifyNew && settings.sound) {
+      startAlertLoop();
+    } else {
+      stopAlertLoop();
+    }
+    return () => stopAlertLoop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newOrderCodes, settings.notifyNew, settings.sound]);
 
   const clearNew = (code: string) => {
     setNewOrderCodes((prev) => prev.filter((c) => c !== code));
@@ -197,7 +257,8 @@ export default function AdminOrdersPage() {
             title: fresh.length === 1 ? "Novo pedido!" : `${fresh.length} novos pedidos!`,
             description: fresh.map((o) => o.code).join(", "),
           });
-          if (s.sound) playAlertSound();
+          // O som é tocado pelo loop (efeito sobre newOrderCodes):
+          // repete a cada 4 s até alguém dar andamento no pedido.
         }
       }
     }
@@ -665,10 +726,10 @@ export default function AdminOrdersPage() {
       <p className="text-xs text-muted-foreground text-center">
         Só pedidos do delivery, salvos neste navegador. A mudança de
         status não vai ao Supabase nem à impressora. O alerta de pedido
-        novo (destaque piscando + som) só dispara para pedidos feitos
-        neste mesmo navegador, com o painel aberto — um pedido feito no
-        celular do cliente não aparece nem apita aqui até os pedidos
-        irem para o Supabase.
+        novo (destaque piscando + som em loop a cada 4 s até dar
+        andamento) só dispara para pedidos feitos neste mesmo navegador,
+        com o painel aberto — um pedido feito no celular do cliente não
+        aparece nem apita aqui até os pedidos irem para o Supabase.
       </p>
 
       {/* Detalhe do pedido do delivery (origem: este navegador) */}
@@ -690,6 +751,7 @@ export default function AdminOrdersPage() {
                     value={deliveryDetail.status}
                     onValueChange={(v) => {
                       const s = v as DeliveryOrderStatus;
+                      clearNew(deliveryDetail.code);
                       updateDeliveryOrderStatus(deliveryDetail.code, s);
                       setDeliveryOrders((prev) => prev.map((o) => (o.code === deliveryDetail.code ? { ...o, status: s } : o)));
                       setDeliveryDetail({ ...deliveryDetail, status: s });
@@ -850,6 +912,49 @@ export default function AdminOrdersPage() {
               <Label>Som de notificação</Label>
               <Switch checked={settings.sound} onCheckedChange={(v) => saveSettings({ sound: v })} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Som do alerta de pedido novo</Label>
+              <div className="rounded-lg border divide-y">
+                {ALERT_SOUNDS.map((s) => (
+                  <div
+                    key={s.id}
+                    role="button"
+                    tabIndex={0}
+                    className={`flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer ${settings.alertSound === s.id ? "bg-[#FAF7F2]" : ""}`}
+                    onClick={() => saveSettings({ alertSound: s.id })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        saveSettings({ alertSound: s.id });
+                      }
+                    }}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${settings.alertSound === s.id ? "bg-[#C98D1B]" : "bg-zinc-300"}`} />
+                      <span className="min-w-0">
+                        <span className="block font-medium leading-tight">{s.name}</span>
+                        <span className="block text-xs text-muted-foreground leading-tight">{s.hint}</span>
+                      </span>
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playSoundPattern(s.id);
+                      }}
+                    >
+                      <Play className="h-3.5 w-3.5 mr-1" /> Ouvir
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Toque em um som para escolhê-lo como padrão. O som
+                escolhido repete em loop até alguém dar andamento no pedido.
+              </p>
+            </div>
             <div className="flex items-center justify-between gap-3">
               <Label>Testar o som do alerta</Label>
               <Button
@@ -873,9 +978,11 @@ export default function AdminOrdersPage() {
               <Switch checked={settings.notifyNew} onCheckedChange={(v) => saveSettings({ notifyNew: v })} />
             </div>
             <p className="text-xs text-muted-foreground">
-              O som só toca depois que você já clicou em algum lugar da
-              página (regra do navegador). O alerta só dispara para
-              pedidos feitos neste mesmo navegador, com o painel aberto.
+              O som do alerta repete em loop a cada 4 segundos até você
+              abrir o pedido ou mudar o status dele. O som só toca depois
+              que você já clicou em algum lugar da página (regra do
+              navegador). O alerta só dispara para pedidos feitos neste
+              mesmo navegador, com o painel aberto.
             </p>
             <p className="text-xs text-muted-foreground">
               As preferências ficam salvas neste navegador.
