@@ -17,6 +17,7 @@ import {
   formatBRL,
 } from "@/config/delivery";
 import {
+  findLastDeliveryOrderByPhone,
   generateDeliveryOrderCode,
   saveDeliveryOrder,
   validateDeliveryPhone,
@@ -67,10 +68,49 @@ const DeliveryCheckoutPage = () => {
     street: "",
     number: "",
     complement: "",
+    referencePoint: "",
     neighborhood: "",
     city: "",
     state: "",
   });
+
+  // Cadastro silencioso: quem pede sem se cadastrar fica registrado
+  // a partir do pedido (nome + telefone + endereço salvos no pedido).
+  // Na próxima vez, digitar o telefone preenche nome e endereço do
+  // pedido mais recente daquele telefone. Sem tela de cadastro nem
+  // login; o cliente pode corrigir qualquer campo preenchido.
+  const autofilledPhoneRef = useRef("");
+  const [autofilled, setAutofilled] = useState(false);
+
+  const handlePhoneChange = (value: string) => {
+    const masked = maskPhone(value);
+    setPhone(masked);
+    const digits = masked.replace(/\D/g, "");
+    if (digits !== autofilledPhoneRef.current) setAutofilled(false);
+    if (digits.length < 10 || digits.length > 11) return;
+    if (autofilledPhoneRef.current === digits) return;
+    const last = findLastDeliveryOrderByPhone(masked);
+    if (!last) return;
+    autofilledPhoneRef.current = digits;
+    setName(last.customerName);
+    if (last.address) {
+      setAddress({
+        cep: last.address.cep ?? "",
+        street: last.address.street ?? "",
+        number: last.address.number ?? "",
+        complement: last.address.complement ?? "",
+        referencePoint: last.address.referencePoint ?? "",
+        neighborhood: last.address.neighborhood ?? "",
+        city: last.address.city ?? "",
+        state: last.address.state ?? "",
+      });
+    }
+    setAutofilled(true);
+    toast({
+      title: "Bem-vindo de volta!",
+      description: "Preenchemos seus dados do último pedido. Confira e ajuste se precisar.",
+    });
+  };
 
   const deliveryFee = deliveryFeeFor(subtotal, mode, settings);
   const total = Math.max(subtotal + deliveryFee - discount, 0);
@@ -203,11 +243,12 @@ const DeliveryCheckoutPage = () => {
           </Link>
 
           <h1 className="font-serif-display text-3xl md:text-4xl text-foreground mb-1">
-            Finalizar Pedido
+            Concluir Pedido
           </h1>
           <p className="font-sans-body text-sm text-muted-foreground mb-6">
-            Empório Minas Delivery: sem login e sem CPF. Seus dados servem
-            só para este pedido.
+            Empório Minas Delivery: sem login e sem CPF. Digite seu
+            telefone e, se você já pediu antes, preenchemos seu nome e
+            endereço automaticamente.
           </p>
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
@@ -230,9 +271,32 @@ const DeliveryCheckoutPage = () => {
                 )}
               </section>
 
-              {/* Seus dados */}
+              {/* Seus dados: o telefone vem primeiro porque é ele que
+                  identifica o cliente e preenche o resto (cadastro
+                  silencioso, a partir dos pedidos anteriores). */}
               <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
                 <h2 className="font-serif-display text-lg text-foreground">Seus dados</h2>
+                <div>
+                  <Label htmlFor="delivery-phone">Seu telefone</Label>
+                  <Input
+                    id="delivery-phone"
+                    value={phone}
+                    onChange={(e) => handlePhoneChange(e.target.value)}
+                    placeholder="(61) 99999-9999"
+                    inputMode="tel"
+                    autoComplete="tel"
+                  />
+                  {errors.phone && <p className="text-xs text-destructive mt-1">{errors.phone}</p>}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Já pediu antes? Digite o mesmo telefone e preenchemos
+                    seu nome e endereço automaticamente.
+                  </p>
+                  {autofilled && (
+                    <p className="text-xs text-accent mt-1">
+                      Dados preenchidos do seu último pedido. Confira e ajuste se precisar.
+                    </p>
+                  )}
+                </div>
                 <div>
                   <Label htmlFor="delivery-name">Seu nome</Label>
                   <Input
@@ -243,18 +307,6 @@ const DeliveryCheckoutPage = () => {
                     autoComplete="name"
                   />
                   {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="delivery-phone">Seu telefone</Label>
-                  <Input
-                    id="delivery-phone"
-                    value={phone}
-                    onChange={(e) => setPhone(maskPhone(e.target.value))}
-                    placeholder="(61) 99999-9999"
-                    inputMode="tel"
-                    autoComplete="tel"
-                  />
-                  {errors.phone && <p className="text-xs text-destructive mt-1">{errors.phone}</p>}
                 </div>
                 <div>
                   <Label htmlFor="delivery-notes">Alguma observação?</Label>
@@ -280,10 +332,29 @@ const DeliveryCheckoutPage = () => {
                 </label>
               </section>
 
+              {/* Endereço de retirada, só na retirada */}
+              {mode === "retirada" && (
+                <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-2">
+                  <h2 className="font-serif-display text-lg text-foreground">Endereço de retirada</h2>
+                  <p className="flex items-start gap-2 text-sm text-foreground">
+                    <Store size={16} className="mt-0.5 shrink-0" />
+                    {settings.pickupAddress}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Retire seu pedido no balcão da loja. Leve o código do
+                    pedido, que aparece na próxima tela.
+                  </p>
+                </section>
+              )}
+
               {/* Endereço, só na entrega */}
               {mode === "entrega" && (
                 <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
                   <h2 className="font-serif-display text-lg text-foreground">Endereço de entrega</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Todos os campos são obrigatórios, exceto complemento e
+                    ponto de referência.
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="delivery-cep">CEP</Label>
@@ -323,7 +394,16 @@ const DeliveryCheckoutPage = () => {
                       id="delivery-complement"
                       value={address.complement}
                       onChange={(e) => setAddressField("complement", e.target.value)}
-                      placeholder="Apartamento, bloco, referência"
+                      placeholder="Apartamento, bloco, sala"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="delivery-reference-point">Ponto de referência (opcional)</Label>
+                    <Input
+                      id="delivery-reference-point"
+                      value={address.referencePoint ?? ""}
+                      onChange={(e) => setAddressField("referencePoint", e.target.value)}
+                      placeholder="Ex.: em frente à padaria, portão verde"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

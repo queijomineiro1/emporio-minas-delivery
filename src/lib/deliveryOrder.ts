@@ -25,6 +25,8 @@ export interface DeliveryAddress {
   street: string;
   number: string;
   complement?: string;
+  /** Ponto de referência da entrega (opcional). */
+  referencePoint?: string;
   neighborhood: string;
   city: string;
   state: string;
@@ -192,6 +194,8 @@ export function buildDeliveryOrderText(order: DeliveryOrder): string {
       ? "Retirada no local"
       : `Entrega: ${order.address?.street}, ${order.address?.number}${
           order.address?.complement ? ` - ${order.address.complement}` : ""
+        }${
+          order.address?.referencePoint ? ` (Ref.: ${order.address.referencePoint})` : ""
         }, ${order.address?.neighborhood}, ${order.address?.city}/${order.address?.state} - CEP ${order.address?.cep}`
   );
   if (order.scheduledAt) {
@@ -289,5 +293,22 @@ export function deleteDeliveryOrder(code: string): void {
 
 export function loadDeliveryOrderByCode(code: string): DeliveryOrder | null {
   return loadDeliveryOrders().find((o) => o.code === code) || null;
+}
+
+/**
+ * Cadastro silencioso: o pedido mais recente deste telefone, para
+ * preencher nome e endereço no checkout da próxima vez. A lista já
+ * vem com o pedido mais recente primeiro. Sem pedido anterior,
+ * devolve null e o cliente preenche do zero — sem tela de cadastro
+ * nem login.
+ */
+export function findLastDeliveryOrderByPhone(phone: string): DeliveryOrder | null {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  return (
+    loadDeliveryOrders().find(
+      (o) => o.customerPhone.replace(/\D/g, "") === digits
+    ) || null
+  );
 }
 

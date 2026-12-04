@@ -103,6 +103,26 @@ export interface DeliverySettings {
   // reativar no painel.
   showCategoriesSection: boolean;
   showStorySection: boolean;
+  // Vitrine: frases da tela de carregamento, mostradas uma por vez,
+  // aleatoriamente, enquanto os produtos carregam (aba Vitrine das
+  // Definições). Até 10 frases; vazias são ignoradas.
+  loadingPhrases: string[];
+}
+
+/** Frases-padrão da tela de carregamento da vitrine (mineiras). */
+export const DEFAULT_LOADING_PHRASES: string[] = [
+  "Um pedacinho de Minas direto na sua mesa",
+  "Queijo bom é queijo de Minas, uai",
+  "Aqui tem mais que queijo, tem história",
+  "Tá saindo do forno, sô… só um instantinho",
+  "O trem tá quase pronto, uai",
+  "Pão de queijo quentinho a caminho da sua mesa",
+];
+
+/** Uma frase da lista, sorteada a cada carregamento. */
+export function randomLoadingPhrase(phrases: string[]): string {
+  const list = phrases.length > 0 ? phrases : DEFAULT_LOADING_PHRASES;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 export const DELIVERY_CONFIG: DeliverySettings = {
@@ -228,6 +248,8 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // Cristiano); o painel reativa cada um na aba Vitrine.
   showCategoriesSection: false,
   showStorySection: false,
+  // Frases-padrão da tela de carregamento (editáveis na aba Vitrine).
+  loadingPhrases: [...DEFAULT_LOADING_PHRASES],
 };
 
 /** Padrões usados quando nada foi salvo no painel do admin. */
@@ -449,14 +471,25 @@ function asDayHours(value: unknown, fallback: DayHours): DayHours {
   return fb;
 }
 
-function mergeHoursByDay(value: unknown): Record<string, DayHours> {
-  const fallback = DEFAULT_DELIVERY_SETTINGS.hoursByDay;
+function mergeHoursByDay(value: unknown): Record<string, DayHours> {  const fallback = DEFAULT_DELIVERY_SETTINGS.hoursByDay;
   if (!isRecord(value)) return { ...fallback };
   const merged: Record<string, DayHours> = { ...fallback };
   for (const day of WEEK_DAYS) {
     merged[day] = asDayHours(value[day], fallback[day]);
   }
   return merged;
+}
+
+/** Frases da tela de carregamento: até 10 frases não vazias; sem
+ *  nenhuma válida, volta às frases-padrão. */
+function asLoadingPhrases(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_LOADING_PHRASES];
+  const phrases = value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  return phrases.length > 0 ? phrases : [...DEFAULT_LOADING_PHRASES];
 }
 
 function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
@@ -559,6 +592,7 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     hoursByDay: mergeHoursByDay(partial.hoursByDay),
     showCategoriesSection: asBoolean(partial.showCategoriesSection, DEFAULT_DELIVERY_SETTINGS.showCategoriesSection),
     showStorySection: asBoolean(partial.showStorySection, DEFAULT_DELIVERY_SETTINGS.showStorySection),
+    loadingPhrases: asLoadingPhrases(partial.loadingPhrases),
   };
 
   // Endereço de retirada: a fonte única são os campos estruturados

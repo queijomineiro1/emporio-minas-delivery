@@ -115,6 +115,9 @@ type FormState = {
   // novo (as duas começam ocultas, 03/12/2026).
   showCategoriesSection: boolean;
   showStorySection: boolean;
+  // Vitrine: frases da tela de carregamento (até 10, uma sorteada
+  // a cada carregamento da vitrine).
+  loadingPhrases: string[];
 };
 
 function money(v: number): string {
@@ -185,6 +188,7 @@ function toForm(s: DeliverySettings): FormState {
     socialExternalUrl: s.socialExternalUrl,
     showCategoriesSection: s.showCategoriesSection,
     showStorySection: s.showStorySection,
+    loadingPhrases: [...s.loadingPhrases],
   };
 }
 
@@ -223,6 +227,32 @@ export default function AdminDefinitionsPage() {
     setForm((prev) => ({
       ...prev,
       hoursByDay: { ...prev.hoursByDay, [day]: { ...prev.hoursByDay[day], ...patch } },
+    }));
+    setSaved(false);
+  };
+
+  // Frases da tela de carregamento (aba Vitrine): até 10 frases.
+  const setLoadingPhrase = (index: number, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      loadingPhrases: prev.loadingPhrases.map((p, i) => (i === index ? value : p)),
+    }));
+    setSaved(false);
+  };
+
+  const addLoadingPhrase = () => {
+    setForm((prev) =>
+      prev.loadingPhrases.length >= 10
+        ? prev
+        : { ...prev, loadingPhrases: [...prev.loadingPhrases, ""] }
+    );
+    setSaved(false);
+  };
+
+  const removeLoadingPhrase = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      loadingPhrases: prev.loadingPhrases.filter((_, i) => i !== index),
     }));
     setSaved(false);
   };
@@ -292,6 +322,10 @@ export default function AdminDefinitionsPage() {
       socialExternalUrl: form.socialExternalUrl.trim(),
       showCategoriesSection: form.showCategoriesSection,
       showStorySection: form.showStorySection,
+      loadingPhrases: form.loadingPhrases
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .slice(0, 10),
     };
     // O endereço de retirada exibido na loja é montado dos campos
     // estruturados da aba Endereço.
@@ -908,6 +942,50 @@ export default function AdminDefinitionsPage() {
             <CardContent className="space-y-3 divide-y">
               {switchRow("Descubra nossos sabores", "Os cards de categorias (Queijos, Doces, Charcutaria, Cachaças) no topo da página inicial.", "showCategoriesSection")}
               {switchRow("Tem mais que queijo, tem história", "O banner institucional sobre Minas, logo abaixo do cardápio.", "showStorySection")}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Frases da tela de carregamento</CardTitle>
+              <CardDescription>
+                Uma frase é sorteada a cada vez que a vitrine carrega,
+                enquanto os produtos ainda não chegaram. Até 10 frases;
+                frases vazias são ignoradas. Se apagar todas, voltam as
+                frases-padrão mineiras.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {form.loadingPhrases.map((phrase, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input
+                    value={phrase}
+                    onChange={(e) => setLoadingPhrase(i, e.target.value)}
+                    placeholder={`Frase ${i + 1}`}
+                    maxLength={120}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => removeLoadingPhrase(i)}
+                    disabled={form.loadingPhrases.length <= 1}
+                  >
+                    Remover
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addLoadingPhrase}
+                disabled={form.loadingPhrases.length >= 10}
+              >
+                Adicionar frase
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                {form.loadingPhrases.filter((p) => p.trim()).length} de 10 frases.
+              </p>
             </CardContent>
           </Card>
         </TabsContent>
