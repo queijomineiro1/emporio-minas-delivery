@@ -32,10 +32,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import {
   DEFAULT_DELIVERY_SETTINGS,
+  DEFAULT_REGIONS,
   composePickupAddress,
   composePickupAddressLabel,
   composeStoreAddress,
   defaultPickupStores,
+  defaultRegionStores,
   formatPhoneDisplay,
   normalizeCep,
   normalizeCnpj,
@@ -44,6 +46,7 @@ import {
   type DayHours,
   type DeliverySettings,
   type PickupStore,
+  type RegionStore,
 } from "@/config/delivery";
 import { maskCep } from "@/lib/masks";
 import AdminMercadoPagoPage from "./AdminMercadoPagoPage";
@@ -118,6 +121,11 @@ type FormState = {
   // as lojas — a migração já copiou o endereço antigo para a loja
   // SQSW 300.
   stores: PickupStore[];
+  // Regiões do campo "Onde você está?" e o mapeamento região →
+  // loja mais perto (aba Lojas). Lista e mapeamento PROVISÓRIOS,
+  // a confirmar com a cliente.
+  regions: string[];
+  regionStores: RegionStore[];
   addressStreet: string;
   addressNumber: string;
   addressComplement: string;
@@ -200,6 +208,8 @@ function toForm(s: DeliverySettings): FormState {
     openingHoursLabel: s.openingHoursLabel,
     hoursByDay: { ...s.hoursByDay },
     stores: s.stores.map((store) => ({ ...store })),
+    regions: [...s.regions],
+    regionStores: s.regionStores.map((r) => ({ ...r })),
     addressStreet: s.addressStreet,
     addressNumber: s.addressNumber,
     addressComplement: s.addressComplement,
@@ -313,6 +323,62 @@ export default function AdminDefinitionsPage() {
     });
   };
 
+  // Regiões e loja mais perto (aba Lojas): troca a loja de uma
+  // região, adiciona/remove região e restaura o padrão.
+  const [newRegion, setNewRegion] = useState("");
+
+  const setRegionStore = (region: string, storeId: string) => {
+    setForm((prev) => ({
+      ...prev,
+      regionStores: prev.regionStores.map((r) =>
+        r.region === region ? { ...r, storeId } : r
+      ),
+    }));
+    setSaved(false);
+  };
+
+  const addRegion = () => {
+    const name = newRegion.trim();
+    if (!name) return;
+    if (form.regions.some((r) => r.toLowerCase() === name.toLowerCase())) {
+      toast({
+        title: "Região já existe",
+        description: `"${name}" já está na lista.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      regions: [...prev.regions, name],
+      regionStores: [...prev.regionStores, { region: name, storeId: "sqsw-300" }],
+    }));
+    setNewRegion("");
+    setSaved(false);
+  };
+
+  const removeRegion = (region: string) => {
+    setForm((prev) => ({
+      ...prev,
+      regions: prev.regions.filter((r) => r !== region),
+      regionStores: prev.regionStores.filter((r) => r.region !== region),
+    }));
+    setSaved(false);
+  };
+
+  const restoreDefaultRegions = () => {
+    setForm((prev) => ({
+      ...prev,
+      regions: [...DEFAULT_REGIONS],
+      regionStores: defaultRegionStores(),
+    }));
+    setSaved(false);
+    toast({
+      title: "Regiões padrão restauradas",
+      description: "A lista e o mapeamento voltaram aos valores provisórios. Salve para valer.",
+    });
+  };
+
   const handleSave = () => {
     const base: DeliverySettings = {
       ...settings,
@@ -384,6 +450,11 @@ export default function AdminDefinitionsPage() {
         state: s.state.trim().toUpperCase(),
         cep: normalizeCep(s.cep),
         whatsapp: whatsappDigits(s.whatsapp),
+      })),
+      regions: form.regions,
+      regionStores: form.regionStores.map((r) => ({
+        region: r.region.trim(),
+        storeId: r.storeId,
       })),
       whatsappNumber: whatsappDigits(form.whatsappNumber),
       socialFacebookEnabled: form.socialFacebookEnabled,
@@ -878,6 +949,72 @@ export default function AdminDefinitionsPage() {
                 Restaurar volta as 3 lojas aos endereços e WhatsApps da
                 arte "Visite nossas lojas". Depois clique em "Salvar
                 definições" para valer.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Regiões e loja mais perto</CardTitle>
+              <CardDescription>
+                Regiões do campo "Onde você está?" da vitrine e a loja
+                de retirada mais perto de cada uma. Lista e mapeamento
+                PROVISÓRIOS, a confirmar com a cliente. Quando o
+                cliente escolhe a região, a loja correspondente já vem
+                selecionada na retirada (ele pode trocar). As taxas
+                hoje são ÚNICAS e não variam por região — este
+                mapeamento é o gancho das taxas por região, quando a
+                cliente passar a tabela.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {form.regions.map((region, i) => {
+                const entry = form.regionStores.find((r) => r.region === region);
+                return (
+                  <div
+                    key={region}
+                    className="flex flex-wrap items-center gap-3 rounded-xl border p-3"
+                  >
+                    <p className="text-sm font-medium flex-1 min-w-32">{region}</p>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor={`def-region-${i}`} className="text-xs text-muted-foreground">
+                        Loja mais perto
+                      </Label>
+                      <select
+                        id={`def-region-${i}`}
+                        value={entry?.storeId ?? "sqsw-300"}
+                        onChange={(e) => setRegionStore(region, e.target.value)}
+                        className="h-9 rounded-xl border border-input bg-background px-3 text-sm outline-none"
+                      >
+                        {form.stores.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name || s.id}
+                          </option>
+                        ))}
+                      </select>
+                      <Button type="button" variant="outline" size="sm" onClick={() => removeRegion(region)}>
+                        Remover
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap items-center gap-3">
+                <Input
+                  value={newRegion}
+                  onChange={(e) => setNewRegion(e.target.value)}
+                  placeholder="Nova região (ex.: Núcleo Bandeirante)"
+                  className="max-w-xs"
+                />
+                <Button type="button" variant="outline" onClick={addRegion}>
+                  Adicionar região
+                </Button>
+                <Button type="button" variant="outline" onClick={restoreDefaultRegions}>
+                  Restaurar regiões padrão
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Depois de editar, clique em "Salvar definições" para valer.
               </p>
             </CardContent>
           </Card>

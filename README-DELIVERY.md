@@ -375,3 +375,34 @@ Pedido da proprietária Nila (áudios de 01/12/2026, transcritos em
   rodado (sem checkout com node_modules aqui) — a confirmação real
   vem do build do Pages e da conferência visual. Não verificado
   visualmente nesta entrega.
+
+## "Onde você está?" — escolha leve de região (04/12/2026)
+
+Versão leve aprovada pelo Cristiano (não a porta de entrada
+obrigatória): a vitrine continua abrindo direto, sem travar nada.
+
+- **Campo na vitrine.** Barra discreta "Onde você está?" logo
+  abaixo do cartão da loja, com um seletor de região e um X para
+  limpar. Opcional: sem escolher nada, tudo funciona como antes.
+  Regiões iniciais (PROVISÓRIAS, a confirmar com a cliente):
+  Sudoeste, Asa Norte, Asa Sul, Lago Sul, Águas Claras,
+  Taguatinga, Guará, Outra região. A região escolhida é lembrada
+  neste navegador (localStorage, chave `emporio-delivery-region`).
+- **Para que serve.** Em Retirada, a loja mais perto da região já
+  vem pré-selecionada nos cartões (o cliente pode trocar para
+  qualquer uma das 3). No checkout de Entrega, a região
+  pré-preenche o bairro e a cidade do endereço (editável, sem
+  travar) e aparece a linha "Entrega para {região}: programada
+  R$ 10,00 · imediata R$ 25,00 — taxa única por enquanto."
+- **Mapeamento região → loja mais perto (provisório).** Sudoeste →
+  SQSW 300; Asa Norte → CLN 115; todas as demais → SQSW 300
+  (loja original, de onde o motoboy busca, conforme os áudios da
+  Nila). Editável no painel (`/painel/admin/definicoes`, aba
+  **Lojas**, card "Regiões e loja mais perto": troca a loja de
+  cada região, adiciona/remove região, botão "Restaurar regiões
+  padrão"). Tudo na mesma chave localStorage de settings.
+- **Taxas por região ainda NÃO existem.** Hoje a taxa é ÚNICA
+  (programada R$ 10,00, imediata R$ 25,00, fictícias de teste) e
+  não varia por região; a linha do checkout deixa isso claro.
+  Quando a Nila passar a tabela por região, este campo vira o
+  gancho: o mapeamento já existe e o checkout já recebe a região.

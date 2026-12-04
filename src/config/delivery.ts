@@ -150,6 +150,84 @@ export function defaultPickupStore(settings: DeliverySettings): PickupStore | nu
   return active.find((s) => s.id === "sqsw-300") || active[0] || null;
 }
 
+/**
+ * Regiões do campo "Onde você está?" da vitrine (versão leve,
+ * 04/12/2026): lista PROVISÓRIA, a confirmar com a cliente (Nila).
+ * O campo é opcional e não trava a vitrine: sem escolher nada,
+ * tudo funciona como antes.
+ */
+export const DEFAULT_REGIONS: string[] = [
+  "Sudoeste",
+  "Asa Norte",
+  "Asa Sul",
+  "Lago Sul",
+  "Águas Claras",
+  "Taguatinga",
+  "Guará",
+  "Outra região",
+];
+
+/** Uma região e a loja de retirada mais perto dela. */
+export interface RegionStore {
+  region: string;
+  /** Id da loja em `stores` (ex.: "cln-115"). */
+  storeId: string;
+}
+
+/**
+ * Mapeamento região → loja mais perto, PROVISÓRIO (04/12/2026,
+ * a confirmar com a cliente). Sudoeste → SQSW 300 e Asa Norte →
+ * CLN 115; as demais regiões caem na SQSW 300 (loja original, de
+ * onde o motoboy busca, conforme os áudios da Nila). Editável no
+ * painel (Definições > Lojas).
+ */
+export function defaultRegionStores(): RegionStore[] {
+  return DEFAULT_REGIONS.map((region) => ({
+    region,
+    storeId: region === "Asa Norte" ? "cln-115" : "sqsw-300",
+  }));
+}
+
+/** A loja mais perto de uma região, ou null quando não há
+ *  mapeamento ou a loja não está ativa. */
+export function regionStore(
+  settings: DeliverySettings,
+  region: string | null | undefined
+): PickupStore | null {
+  if (!region) return null;
+  const list = Array.isArray(settings.regionStores) ? settings.regionStores : [];
+  const entry = list.find((r) => r.region === region);
+  if (!entry) return null;
+  const store = pickupStoreById(settings, entry.storeId);
+  return store && store.active ? store : null;
+}
+
+/**
+ * Bairro sugerido para pré-preencher o endereço no checkout de
+ * Entrega, a partir da região escolhida. Só sugestão: o cliente
+ * pode corrigir. "Outra região" não sugere nada.
+ */
+export function regionNeighborhood(region: string | null | undefined): string {
+  switch (region) {
+    case "Sudoeste":
+      return "Setor Sudoeste";
+    case "Asa Norte":
+      return "Asa Norte";
+    case "Asa Sul":
+      return "Asa Sul";
+    case "Lago Sul":
+      return "Lago Sul";
+    case "Águas Claras":
+      return "Águas Claras";
+    case "Taguatinga":
+      return "Taguatinga";
+    case "Guará":
+      return "Guará";
+    default:
+      return "";
+  }
+}
+
 /** Telefone com DDD, no formato (61) 99372-3973. Sem máscara válida, devolve os dígitos. */
 export function formatPhoneDisplay(digits: string): string {
   const d = (digits || "").replace(/\D/g, "");
@@ -166,6 +244,14 @@ export interface DeliverySettings {
    *  endereço único (SQSW 300) e só existem para migrar o que já
    *  foi salvo no painel — o endereço exibido agora vem das lojas. */
   stores: PickupStore[];
+  /** Regiões do campo "Onde você está?" da vitrine e o mapeamento
+   *  região → loja mais perto (aba Lojas das Definições). Lista e
+   *  mapeamento PROVISÓRIOS, a confirmar com a cliente. As taxas
+   *  hoje são ÚNICAS (não variam por região); quando a Nila passar
+   *  a tabela por região, este campo vira o gancho das taxas por
+   *  região no checkout. */
+  regions: string[];
+  regionStores: RegionStore[];
   pickupAddressLabel: string;
   pickupAddress: string;
   pickupCep: string;
@@ -292,6 +378,8 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // Editáveis no painel (Definições > Lojas). A SQSW 300 é a loja
   // do endereço único usado até aqui; as outras duas entram agora.
   stores: defaultPickupStores(),
+  regions: [...DEFAULT_REGIONS],
+  regionStores: defaultRegionStores(),
 
   // Endereço de retirada informado pelo Cristiano em 30/11/2026.
   // Editável no painel do admin (menu Definições).
@@ -818,6 +906,42 @@ function asPickupStores(
   });
 }
 
+/** Regiões do campo "Onde você está?": nomes não vazios (até 20);
+ *  sem nenhuma válida, volta à lista-padrão. */
+function asRegions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_REGIONS];
+  const regions = value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  return regions.length > 0 ? regions : [...DEFAULT_REGIONS];
+}
+
+/**
+ * Mapeamento região → loja mais perto. Montado a partir da lista
+ * de regiões em vigor: cada região usa a loja salva no painel
+ * quando houver; sem entrada salva, cai no mapeamento-padrão
+ * (Asa Norte → CLN 115, demais → SQSW 300). A loja é resolvida
+ * na hora do uso (regionStore): id inexistente ou loja inativa
+ * devolve null e a retirada usa a loja-padrão.
+ */
+function asRegionStores(value: unknown, regions: string[]): RegionStore[] {
+  const defaults = defaultRegionStores();
+  const saved = Array.isArray(value) ? value : [];
+  return regions.map((region) => {
+    const entry = saved.find(
+      (v): v is Record<string, unknown> =>
+        isRecord(v) && typeof v.region === "string" && v.region.trim() === region
+    );
+    const savedStoreId =
+      entry && typeof entry.storeId === "string" ? entry.storeId.trim() : "";
+    const fallback =
+      defaults.find((d) => d.region === region)?.storeId ?? "sqsw-300";
+    return { region, storeId: savedStoreId || fallback };
+  });
+}
+
 function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
   const cep = normalizeCep(String(partial.pickupCep ?? ""));
   const merged: DeliverySettings = {
@@ -882,6 +1006,11 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
       DEFAULT_DELIVERY_SETTINGS.cutoffNoticeText
     ),
     stores: asPickupStores(partial.stores, partial),
+    regions: asRegions(partial.regions),
+    regionStores: asRegionStores(
+      partial.regionStores,
+      asRegions(partial.regions)
+    ),
     freeDeliveryThreshold: asNumber(
       partial.freeDeliveryThreshold,
       DEFAULT_DELIVERY_SETTINGS.freeDeliveryThreshold

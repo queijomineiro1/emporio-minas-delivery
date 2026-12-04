@@ -18,6 +18,7 @@ import {
   deliveryFeeLabel,
   formatBRL,
   formatPhoneDisplay,
+  regionNeighborhood,
   type DeliveryType,
 } from "@/config/delivery";
 import {
@@ -52,7 +53,7 @@ const DeliveryCheckoutPage = () => {
     appliedCoupon, couponLoading, applyCoupon, removeCoupon,
     clearCart, updateQuantity, removeItem,
   } = useCart();
-  const { mode, settings, pickupStore } = useDelivery();
+  const { mode, settings, pickupStore, region } = useDelivery();
 
   // Tipo da entrega (só na entrega): programada (lote, taxa
   // promocional) ou imediata (taxa cheia). Padrão: programada.
@@ -82,6 +83,25 @@ const DeliveryCheckoutPage = () => {
     city: "",
     state: "",
   });
+
+  // Região escolhida na vitrine ("Onde você está?"): quando há
+  // região e o endereço ainda está vazio, sugere o bairro e a
+  // cidade (Brasília/DF) — só sugestão, o cliente pode corrigir.
+  // O preenchimento pelo telefone (cadastro silencioso, abaixo)
+  // é mais específico e sobrescreve quando houver pedido anterior.
+  const regionPrefilledRef = useRef(false);
+  useEffect(() => {
+    if (regionPrefilledRef.current) return;
+    if (!region || mode !== "entrega") return;
+    regionPrefilledRef.current = true;
+    const neighborhood = regionNeighborhood(region);
+    setAddress((prev) => ({
+      ...prev,
+      neighborhood: prev.neighborhood || neighborhood,
+      city: prev.city || "Brasília",
+      state: prev.state || "DF",
+    }));
+  }, [region, mode]);
 
   // Cadastro silencioso: quem pede sem se cadastrar fica registrado
   // a partir do pedido (nome + telefone + endereço salvos no pedido).
@@ -298,7 +318,23 @@ const DeliveryCheckoutPage = () => {
                     imediata (taxa cheia). O prazo da programada
                     depende do corte do lote (padrão: 12h). */}
                 {mode === "entrega" && (
-                  <div className="mt-4 space-y-2" role="radiogroup" aria-label="Tipo de entrega">
+                  <>
+                    {/* Taxa da região escolhida na vitrine. Hoje a
+                        taxa é ÚNICA (não varia por região): a linha
+                        mostra os dois valores para aquela região e
+                        deixa claro que é taxa única por enquanto.
+                        Quando a Nila passar a tabela por região,
+                        este é o gancho das taxas por região. */}
+                    {region && (
+                      <p className="mt-4 text-xs text-muted-foreground">
+                        Entrega para {region}: programada{" "}
+                        {formatBRL(deliveryFeeFor(subtotal, "entrega", settings, "programada"))}
+                        {" · "}imediata{" "}
+                        {formatBRL(deliveryFeeFor(subtotal, "entrega", settings, "imediata"))}
+                        {" — taxa única por enquanto."}
+                      </p>
+                    )}
+                    <div className="mt-4 space-y-2" role="radiogroup" aria-label="Tipo de entrega">
                     {(
                       [
                         {
@@ -360,7 +396,8 @@ const DeliveryCheckoutPage = () => {
                         provisório, a confirmar com a loja.
                       </p>
                     )}
-                  </div>
+                    </div>
+                  </>
                 )}
               </section>
 

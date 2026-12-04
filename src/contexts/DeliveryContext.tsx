@@ -5,6 +5,7 @@ import {
   defaultPickupStore,
   loadDeliverySettings,
   pickupStoreById,
+  regionStore,
   resetDeliverySettings,
   saveDeliverySettings,
   type DeliveryMode,
@@ -19,6 +20,10 @@ interface DeliveryContextValue {
   settings: DeliverySettings;
   updateSettings: (partial: Partial<DeliverySettings>) => void;
   resetSettings: () => void;
+  /** Região escolhida no campo "Onde você está?" da vitrine
+   *  (opcional, lembrada neste navegador). Sem região, null. */
+  region: string | null;
+  setRegion: (region: string | null) => void;
   /** Loja de retirada escolhida (id) e a loja resolvida. Sem loja
    *  ativa, pickupStore é null e a retirada usa o endereço único
    *  antigo (legado). */
@@ -31,6 +36,16 @@ const DeliveryContext = createContext<DeliveryContextValue | null>(null);
 
 const STORAGE_KEY = "emporio-delivery-mode";
 const PICKUP_STORE_STORAGE_KEY = "emporio-delivery-pickup-store";
+const REGION_STORAGE_KEY = "emporio-delivery-region";
+
+function loadRegion(): string | null {
+  try {
+    const raw = localStorage.getItem(REGION_STORAGE_KEY);
+    return raw ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadPickupStoreId(): string | null {
   try {
@@ -61,6 +76,7 @@ export function DeliveryProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<DeliveryMode>(loadMode);
   const [settings, setSettings] = useState<DeliverySettings>(loadDeliverySettings);
   const [pickupStoreId, setPickupStoreIdState] = useState<string | null>(loadPickupStoreId);
+  const [region, setRegionState] = useState<string | null>(loadRegion);
 
   useEffect(() => {
     try {
@@ -82,16 +98,38 @@ export function DeliveryProvider({ children }: { children: ReactNode }) {
     }
   }, [pickupStoreId]);
 
+  useEffect(() => {
+    try {
+      if (region) {
+        localStorage.setItem(REGION_STORAGE_KEY, region);
+      } else {
+        localStorage.removeItem(REGION_STORAGE_KEY);
+      }
+    } catch {
+      // Armazenamento indisponível: ignora.
+    }
+  }, [region]);
+
   // A loja escolhida: a salva, quando ainda existe e está ativa;
-  // senão, a loja padrão (SQSW 300). Sem loja ativa, null.
+  // senão, a loja mais perto da região escolhida (quando houver);
+  // senão, a loja padrão (SQSW 300). Sem loja ativa, null. A loja
+  // salva pelo cliente sempre vence o mapeamento: trocar a região
+  // pré-seleciona a loja mais perto, mas o cliente pode trocar
+  // para qualquer uma das 3 depois.
   const pickupStore = useMemo<PickupStore | null>(() => {
     const saved = pickupStoreById(settings, pickupStoreId);
     if (saved && saved.active) return saved;
+    const mapped = regionStore(settings, region);
+    if (mapped) return mapped;
     return defaultPickupStore(settings);
-  }, [settings, pickupStoreId]);
+  }, [settings, pickupStoreId, region]);
 
   const setPickupStoreId = useCallback((id: string) => {
     setPickupStoreIdState(id);
+  }, []);
+
+  const setRegion = useCallback((next: string | null) => {
+    setRegionState(next);
   }, []);
 
   // As configurações podem ser salvas no painel do admin (outra rota
@@ -130,8 +168,10 @@ export function DeliveryProvider({ children }: { children: ReactNode }) {
       pickupStoreId: pickupStore?.id ?? null,
       setPickupStoreId,
       pickupStore,
+      region,
+      setRegion,
     }),
-    [mode, settings, updateSettings, resetSettings, pickupStore, setPickupStoreId]
+    [mode, settings, updateSettings, resetSettings, pickupStore, setPickupStoreId, region, setRegion]
   );
 
   return <DeliveryContext.Provider value={value}>{children}</DeliveryContext.Provider>;

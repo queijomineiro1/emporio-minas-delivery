@@ -21,6 +21,7 @@ import OffersPopup from "@/components/OffersPopup";
 import DeliverySideCart from "@/components/DeliverySideCart";
 import DeliveryLoadingScreen from "@/components/DeliveryLoadingScreen";
 import CutoffNotice from "@/components/delivery/CutoffNotice";
+import RegionSelector from "@/components/delivery/RegionSelector";
 import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import { useCart } from "@/contexts/CartContext";
@@ -65,6 +66,15 @@ const Index = () => {
             entram no lote do dia; depois, só na manhã seguinte).
             Editável no painel (Definições > Opções de Entrega). */}
         <CutoffNotice />
+
+        {/* 2.2b. "Onde você está?" (versão leve, 04/12/2026): campo
+            opcional de região, sem travar a vitrine. Ajuda a
+            pré-selecionar a loja mais perto e a preencher o
+            endereço no checkout. Editável no painel
+            (Definições > Lojas). */}
+        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 mt-4">
+          <RegionSelector />
+        </div>
 
         {/* 2.3. Escolha da loja de retirada, quando o modo é
             Retirada: as 3 lojas ativas como cartões. */}
