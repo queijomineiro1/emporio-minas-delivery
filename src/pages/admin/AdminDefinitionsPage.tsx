@@ -2,16 +2,20 @@
 //
 // Estrutura replicada do painel lojista observado ao vivo em
 // 03/12/2026, com as ressalvas pedidas pelo Cristiano: abas Geral,
-// Endereço, Opções de Entrega, Horário de Funcionamento (estilo
-// Google Meu Negócio: um intervalo por dia, sem turnos), Redes
-// Sociais, Formas de Pagamento (só Mercado Pago, como status) e
-// Vitrine (seções da página inicial, que começam ocultas).
+// Lojas (as 3 lojas de retirada, 03/12/2026 — a aba Endereço do
+// endereço único foi substituída por ela), Opções de Entrega
+// (taxa promocional, taxa cheia, corte do lote e aviso vermelho),
+// Horário de Funcionamento (estilo Google Meu Negócio: um
+// intervalo por dia, sem turnos), Redes Sociais, Formas de
+// Pagamento (só Mercado Pago, como status) e Vitrine (seções da
+// página inicial, que começam ocultas).
 // NÃO existem aqui: Template, Imagens, Notificações, Totem,
 // Segurança, APIs, SEO nem Lojas Filiais.
 //
 // Tudo é salvo neste navegador (localStorage, mesma chave das
-// configurações do delivery) e, por enquanto, é painel-only: os
-// valores novos ainda não mudam o comportamento do checkout —
+// configurações do delivery). Os campos de lojas, taxas, corte e
+// aviso mudam o comportamento da loja e do checkout; os outros
+// valores novos são painel-only até serem ligados ao checkout —
 // exceto os que o checkout já lia (taxa, frete grátis, pedido
 // mínimo, WhatsApp e endereço de retirada). A rota antiga
 // /painel/admin/entregas/delivery redireciona para cá.
@@ -30,12 +34,16 @@ import {
   DEFAULT_DELIVERY_SETTINGS,
   composePickupAddress,
   composePickupAddressLabel,
+  composeStoreAddress,
+  defaultPickupStores,
+  formatPhoneDisplay,
   normalizeCep,
   normalizeCnpj,
   validateDeliverySettings,
   whatsappDigits,
   type DayHours,
   type DeliverySettings,
+  type PickupStore,
 } from "@/config/delivery";
 import { maskCep } from "@/lib/masks";
 import AdminMercadoPagoPage from "./AdminMercadoPagoPage";
@@ -89,12 +97,26 @@ type FormState = {
   deliveryFee: string;
   deliveryFeeMode: "fixed" | "per_km";
   feePerKm: string;
+  // Entrega em dois níveis (03/12/2026): taxa cheia (imediata) e
+  // corte do lote, com o texto do aviso vermelho. A taxa cheia é
+  // PROVISÓRIA até a cliente confirmar o valor.
+  expressDeliveryFee: string;
+  expressDeliveryFeeConfirmed: boolean;
+  cutoffHour: string;
+  showCutoffNotice: boolean;
+  cutoffNoticeText: string;
   freeDeliveryEnabled: boolean;
   freeDeliveryThreshold: string;
   acceptWithoutStock: boolean;
   deliveryAreaLabel: string;
   openingHoursLabel: string;
   hoursByDay: Record<string, DayHours>;
+  // Lojas de retirada (aba Lojas). Os campos de endereço único
+  // abaixo (addressStreet...) são legado da aba Endereço antiga:
+  // continuam salvos por compatibilidade, mas quem vale agora são
+  // as lojas — a migração já copiou o endereço antigo para a loja
+  // SQSW 300.
+  stores: PickupStore[];
   addressStreet: string;
   addressNumber: string;
   addressComplement: string;
@@ -164,12 +186,18 @@ function toForm(s: DeliverySettings): FormState {
     deliveryFee: money(s.deliveryFee),
     deliveryFeeMode: s.deliveryFeeMode,
     feePerKm: money(s.feePerKm),
+    expressDeliveryFee: money(s.expressDeliveryFee),
+    expressDeliveryFeeConfirmed: s.expressDeliveryFeeConfirmed,
+    cutoffHour: String(s.cutoffHour),
+    showCutoffNotice: s.showCutoffNotice,
+    cutoffNoticeText: s.cutoffNoticeText,
     freeDeliveryEnabled: s.freeDeliveryEnabled,
     freeDeliveryThreshold: money(s.freeDeliveryThreshold),
     acceptWithoutStock: s.acceptWithoutStock,
     deliveryAreaLabel: s.deliveryAreaLabel,
     openingHoursLabel: s.openingHoursLabel,
     hoursByDay: { ...s.hoursByDay },
+    stores: s.stores.map((store) => ({ ...store })),
     addressStreet: s.addressStreet,
     addressNumber: s.addressNumber,
     addressComplement: s.addressComplement,
@@ -257,6 +285,32 @@ export default function AdminDefinitionsPage() {
     setSaved(false);
   };
 
+  // Lojas de retirada (aba Lojas): edita um campo de uma loja.
+  const setStoreField = (index: number, field: keyof PickupStore, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      stores: prev.stores.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
+    }));
+    setSaved(false);
+  };
+
+  const setStoreBool = (index: number, field: "active", value: boolean) => {
+    setForm((prev) => ({
+      ...prev,
+      stores: prev.stores.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
+    }));
+    setSaved(false);
+  };
+
+  const restoreDefaultStores = () => {
+    setForm((prev) => ({ ...prev, stores: defaultPickupStores() }));
+    setSaved(false);
+    toast({
+      title: "Lojas padrão restauradas",
+      description: "Os endereços e WhatsApps voltaram aos valores da arte. Salve para valer.",
+    });
+  };
+
   const handleSave = () => {
     const base: DeliverySettings = {
       ...settings,
@@ -298,6 +352,11 @@ export default function AdminDefinitionsPage() {
       deliveryFee: parseMoney(form.deliveryFee),
       deliveryFeeMode: form.deliveryFeeMode,
       feePerKm: parseMoney(form.feePerKm),
+      expressDeliveryFee: parseMoney(form.expressDeliveryFee),
+      expressDeliveryFeeConfirmed: form.expressDeliveryFeeConfirmed,
+      cutoffHour: parseIntField(form.cutoffHour),
+      showCutoffNotice: form.showCutoffNotice,
+      cutoffNoticeText: form.cutoffNoticeText.trim(),
       freeDeliveryEnabled: form.freeDeliveryEnabled,
       freeDeliveryThreshold: parseMoney(form.freeDeliveryThreshold),
       acceptWithoutStock: form.acceptWithoutStock,
@@ -311,6 +370,18 @@ export default function AdminDefinitionsPage() {
       pickupCep: normalizeCep(form.pickupCep),
       pickupCity: form.pickupCity.trim(),
       pickupState: form.pickupState.trim().toUpperCase(),
+      stores: form.stores.map((s) => ({
+        ...s,
+        name: s.name.trim(),
+        street: s.street.trim(),
+        number: s.number.trim(),
+        complement: s.complement.trim(),
+        neighborhood: s.neighborhood.trim(),
+        city: s.city.trim(),
+        state: s.state.trim().toUpperCase(),
+        cep: normalizeCep(s.cep),
+        whatsapp: whatsappDigits(s.whatsapp),
+      })),
       whatsappNumber: whatsappDigits(form.whatsappNumber),
       socialFacebookEnabled: form.socialFacebookEnabled,
       socialFacebookUrl: form.socialFacebookUrl.trim(),
@@ -327,8 +398,9 @@ export default function AdminDefinitionsPage() {
         .filter(Boolean)
         .slice(0, 10),
     };
-    // O endereço de retirada exibido na loja é montado dos campos
-    // estruturados da aba Endereço.
+    // O endereço de retirada exibido na loja é montado das lojas
+    // (loja padrão, primeira ativa). O endereço único antigo não
+    // vale mais: quem escolhe a loja é o cliente, na retirada.
     const next: DeliverySettings = {
       ...base,
       pickupAddress: composePickupAddress(base),
@@ -417,16 +489,18 @@ export default function AdminDefinitionsPage() {
         <h2 className="text-2xl font-serif font-bold">Definições</h2>
         <p className="text-sm text-muted-foreground">
           Configurações da loja e do delivery, no modelo do painel
-          lojista. Salvo neste navegador; os valores novos ainda não
-          mudam o checkout (só taxa, frete grátis, pedido mínimo,
-          WhatsApp e endereço de retirada já são lidos pela loja).
+          lojista. Salvo neste navegador. Lojas, taxas, corte e aviso
+          já são lidos pela loja e pelo checkout; os demais valores
+          novos ainda não mudam o checkout (só taxa, frete grátis,
+          pedido mínimo, WhatsApp e endereço de retirada já eram
+          lidos antes).
         </p>
       </div>
 
       <Tabs defaultValue="geral" className="space-y-4">
         <TabsList className="flex-wrap h-auto p-1">
           <TabsTrigger value="geral">Geral</TabsTrigger>
-          <TabsTrigger value="endereco">Endereço</TabsTrigger>
+          <TabsTrigger value="lojas">Lojas</TabsTrigger>
           <TabsTrigger value="entrega">Opções de Entrega</TabsTrigger>
           <TabsTrigger value="horario">Horário de Funcionamento</TabsTrigger>
           <TabsTrigger value="redes">Redes Sociais</TabsTrigger>
@@ -657,66 +731,151 @@ export default function AdminDefinitionsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="endereco" className="space-y-4">
+        <TabsContent value="lojas" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Endereço da loja</CardTitle>
+              <CardTitle className="text-base">Lojas de retirada</CardTitle>
               <CardDescription>
-                Endereço de retirada mostrado ao cliente. Sem mapa e sem
-                "usar minha localização".
+                As 3 lojas da Empório Minas. As lojas atendem SÓ
+                retirada: quem escolhe Retirada vê as 3 e escolhe uma.
+                Só lojas ativas aparecem para o cliente. O endereço
+                único antigo (SQSW 300) virou a loja SQSW 300 abaixo —
+                a aba Endereço antiga não existe mais.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid sm:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="def-cep">CEP</Label>
-                  <Input id="def-cep" value={form.pickupCep} onChange={(e) => setField("pickupCep", maskCep(e.target.value))} placeholder="70673-020" inputMode="numeric" />
-                  {fieldError(errors, "pickupCep")}
+              {form.stores.map((store, i) => (
+                <div key={store.id} className="rounded-xl border p-4 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-semibold">{store.name || `Loja ${i + 1}`}</p>
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <span className="text-muted-foreground">Ativa</span>
+                      <Switch
+                        checked={store.active}
+                        onCheckedChange={(v) => setStoreBool(i, "active", v)}
+                      />
+                    </label>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-name`}>Nome da loja</Label>
+                      <Input
+                        id={`def-store-${i}-name`}
+                        value={store.name}
+                        onChange={(e) => setStoreField(i, "name", e.target.value)}
+                        placeholder="Sudoeste • SQSW 300"
+                      />
+                      {fieldError(errors, `store-${i}-name`)}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-whatsapp`}>WhatsApp da loja</Label>
+                      <Input
+                        id={`def-store-${i}-whatsapp`}
+                        value={store.whatsapp}
+                        onChange={(e) => setStoreField(i, "whatsapp", e.target.value)}
+                        inputMode="tel"
+                        placeholder="61993723973"
+                      />
+                      {fieldError(errors, `store-${i}-whatsapp`)}
+                      {store.whatsapp && (
+                        <p className="text-xs text-muted-foreground">
+                          Como aparece: {formatPhoneDisplay(store.whatsapp)}
+                        </p>
+                      )}
+                      {store.id === "sqsw-105" && (
+                        <p className="text-xs text-amber-700">
+                          Na arte este número está com 8 dígitos
+                          ((61) 9136-3395). Confirmar com a cliente se é
+                          99136-3395 antes de divulgar.
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-street`}>Rua</Label>
+                      <Input
+                        id={`def-store-${i}-street`}
+                        value={store.street}
+                        onChange={(e) => setStoreField(i, "street", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-number`}>Número</Label>
+                      <Input
+                        id={`def-store-${i}-number`}
+                        value={store.number}
+                        onChange={(e) => setStoreField(i, "number", e.target.value)}
+                        placeholder="Projeção 01"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-complement`}>Complemento</Label>
+                      <Input
+                        id={`def-store-${i}-complement`}
+                        value={store.complement}
+                        onChange={(e) => setStoreField(i, "complement", e.target.value)}
+                        placeholder="Entrada da quadra residencial"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-neighborhood`}>Bairro</Label>
+                      <Input
+                        id={`def-store-${i}-neighborhood`}
+                        value={store.neighborhood}
+                        onChange={(e) => setStoreField(i, "neighborhood", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-city`}>Cidade</Label>
+                      <Input
+                        id={`def-store-${i}-city`}
+                        value={store.city}
+                        onChange={(e) => setStoreField(i, "city", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-state`}>Estado</Label>
+                      <Input
+                        id={`def-store-${i}-state`}
+                        value={store.state}
+                        onChange={(e) => setStoreField(i, "state", e.target.value)}
+                        placeholder="DF"
+                        maxLength={2}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`def-store-${i}-cep`}>CEP</Label>
+                      <Input
+                        id={`def-store-${i}-cep`}
+                        value={store.cep}
+                        onChange={(e) => setStoreField(i, "cep", maskCep(e.target.value))}
+                        placeholder="70673-020"
+                        inputMode="numeric"
+                      />
+                    </div>
+                  </div>
+                  {fieldError(errors, `store-${i}-address`)}
+                  <div className="rounded-lg bg-muted/40 p-3 text-sm">
+                    <p className="text-xs text-muted-foreground">Endereço como aparece para o cliente:</p>
+                    <p className="font-medium">
+                      {composeStoreAddress({
+                        ...store,
+                        cep: normalizeCep(store.cep),
+                      }) || "—"}
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="def-city">Cidade</Label>
-                  <Input id="def-city" value={form.pickupCity} onChange={(e) => setField("pickupCity", e.target.value)} />
-                  {fieldError(errors, "pickupCity")}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="def-state">Estado</Label>
-                  <Input id="def-state" value={form.pickupState} onChange={(e) => setField("pickupState", e.target.value)} placeholder="DF" maxLength={2} />
-                  {fieldError(errors, "pickupState")}
-                </div>
+              ))}
+              {fieldError(errors, "stores")}
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" variant="outline" onClick={restoreDefaultStores}>
+                  Restaurar lojas padrão
+                </Button>
               </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="def-neighborhood">Bairro</Label>
-                  <Input id="def-neighborhood" value={form.addressNeighborhood} onChange={(e) => setField("addressNeighborhood", e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="def-street">Rua</Label>
-                  <Input id="def-street" value={form.addressStreet} onChange={(e) => setField("addressStreet", e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="def-number">Número</Label>
-                  <Input id="def-number" value={form.addressNumber} onChange={(e) => setField("addressNumber", e.target.value)} placeholder="Projeção 01" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="def-complement">Complemento</Label>
-                  <Input id="def-complement" value={form.addressComplement} onChange={(e) => setField("addressComplement", e.target.value)} />
-                </div>
-              </div>
-              <div className="rounded-lg bg-muted/40 p-3 text-sm">
-                <p className="text-xs text-muted-foreground">Endereço como aparece para o cliente:</p>
-                <p className="font-medium">
-                  {composePickupAddress({
-                    ...settings,
-                    addressStreet: form.addressStreet,
-                    addressNumber: form.addressNumber,
-                    addressComplement: form.addressComplement,
-                    addressNeighborhood: form.addressNeighborhood,
-                    pickupCity: form.pickupCity,
-                    pickupState: form.pickupState,
-                    pickupCep: normalizeCep(form.pickupCep),
-                  } as DeliverySettings) || "—"}
-                </p>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Restaurar volta as 3 lojas aos endereços e WhatsApps da
+                arte "Visite nossas lojas". Depois clique em "Salvar
+                definições" para valer.
+              </p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -727,16 +886,17 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Opções de entrega</CardTitle>
               <CardDescription>
                 Como a taxa é calculada e quando o frete é grátis. A taxa
-                por km está desligada; a taxa fixa de R$ 5 e o frete grátis
-                acima de R$ 150 são os valores de teste já decididos.
+                promocional (R$ 5, entrega em lote) e o frete grátis
+                acima de R$ 150 são os valores de teste já decididos. A
+                taxa por km está desligada.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-medium">Taxa fixa</p>
-                    <p className="text-xs text-muted-foreground">Um valor único por entrega.</p>
+                    <p className="text-sm font-medium">Taxa promocional (entrega em lote)</p>
+                    <p className="text-xs text-muted-foreground">Um valor único por entrega programada, no lote do motoboy.</p>
                   </div>
                   <Switch
                     checked={form.deliveryFeeMode === "fixed"}
@@ -745,7 +905,7 @@ export default function AdminDefinitionsPage() {
                 </div>
                 {form.deliveryFeeMode === "fixed" && (
                   <div className="space-y-2 max-w-xs">
-                    <Label htmlFor="def-delivery-fee">Taxa de entrega (R$)</Label>
+                    <Label htmlFor="def-delivery-fee">Taxa promocional (R$)</Label>
                     <Input id="def-delivery-fee" value={form.deliveryFee} onChange={(e) => setField("deliveryFee", e.target.value)} inputMode="decimal" placeholder="5,00" />
                     {fieldError(errors, "deliveryFee")}
                   </div>
@@ -801,6 +961,92 @@ export default function AdminDefinitionsPage() {
                 O checkout ainda não lê este campo: hoje, produto sem
                 estoque aparece como esgotado na vitrine.
               </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Entrega imediata e corte do lote</CardTitle>
+              <CardDescription>
+                Dois preços, como pediu a proprietária: o lote
+                (taxa promocional) e a entrega imediata (taxa cheia,
+                o motoboy busca só aquele pedido). Pedidos feitos até
+                o corte entram no lote do dia e são entregues à tarde;
+                depois do corte, só na manhã seguinte — salvo com
+                taxa cheia.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="def-express-fee">Taxa cheia — entrega imediata (R$)</Label>
+                  <Input
+                    id="def-express-fee"
+                    value={form.expressDeliveryFee}
+                    onChange={(e) => setField("expressDeliveryFee", e.target.value)}
+                    inputMode="decimal"
+                    placeholder="15,00"
+                  />
+                  {fieldError(errors, "expressDeliveryFee")}
+                  <p className="text-xs text-muted-foreground">
+                    A taxa cheia é sempre cobrada (não tem frete grátis).
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="def-cutoff-hour">Horário de corte do lote (hora)</Label>
+                  <Input
+                    id="def-cutoff-hour"
+                    type="number"
+                    value={form.cutoffHour}
+                    onChange={(e) => setField("cutoffHour", e.target.value)}
+                    inputMode="numeric"
+                    placeholder="12"
+                    min={0}
+                    max={23}
+                  />
+                  {fieldError(errors, "cutoffHour")}
+                  <p className="text-xs text-muted-foreground">
+                    Pedidos até as {form.cutoffHour || "12"}h entram no
+                    lote do dia.
+                  </p>
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox
+                  checked={form.expressDeliveryFeeConfirmed}
+                  onCheckedChange={(v) => setBoolField("expressDeliveryFeeConfirmed", !!v)}
+                />
+                <span className="text-sm">Taxa cheia confirmada com a cliente</span>
+              </label>
+              {!form.expressDeliveryFeeConfirmed && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Valor provisório, a confirmar com a cliente: a
+                  proprietária não passou o valor da taxa cheia; R$
+                  15,00 é um palpite, não um preço da loja. Marque a
+                  caixa acima quando ela confirmar o valor.
+                </p>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="def-cutoff-text">Texto do aviso vermelho</Label>
+                <Textarea
+                  id="def-cutoff-text"
+                  value={form.cutoffNoticeText}
+                  onChange={(e) => setField("cutoffNoticeText", e.target.value)}
+                  rows={3}
+                  placeholder="Atenção: pedidos feitos até as {hora} são entregues no mesmo dia, à tarde..."
+                />
+                {fieldError(errors, "cutoffNoticeText")}
+                <p className="text-xs text-muted-foreground">
+                  {"{hora}"} vira o horário de corte (ex.: 12h). O aviso
+                  aparece em vermelho ao abrir a vitrine, acima do
+                  cardápio.
+                </p>
+              </div>
+              {switchRow(
+                "Mostrar o aviso de corte",
+                "O campo vermelho de atenção ao abrir o app. Desligue para ocultar.",
+                "showCutoffNotice"
+              )}
             </CardContent>
           </Card>
 

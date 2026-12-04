@@ -182,12 +182,16 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
 
 ## Pendências a confirmar com o Cristiano
 
-1. Endereço completo de retirada: agora é o valor informado pelo
-   Cristiano em 30/11/2026 (SQSW 300, Projeção 01, Setor Sudoeste,
-   Brasília, DF, CEP 70673-020) e pode ser alterado no painel do
-   admin, em `/painel/admin/definicoes`.
+1. Retirada em 3 lojas (desde 03/12/2026): Sudoeste SQSW 105,
+   Sudoeste SQSW 300 (Projeção 01, Setor Sudoeste, Brasília, DF,
+   CEP 70673-020) e Asa Norte CLN 115 (Bloco D, Loja 60). A
+   escolha é do cliente, na vitrine, no carrinho e no checkout; a
+   loja vai para o pedido e para o texto do WhatsApp. Editáveis em
+   `/painel/admin/definicoes` (aba Lojas).
 2. Número do WhatsApp da loja, para substituir o número de teste
-   em `src/config/delivery.ts` antes de ir ao ar.
+   em `src/config/delivery.ts` antes de ir ao ar. O número que
+   recebe o delivery é o da proprietária (ela mesma atende); qual
+   número é esse ainda não foi passado.
 3. Impressora. Modelo e conexão ainda não informados. Nenhuma
    integração foi implementada. Há um TODO em
    `src/config/delivery.ts`.
@@ -195,9 +199,18 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
    de login e não foi levado para o checkout do delivery. Decidir se
    o delivery usa UaiCoin, cashback ou nenhum dos dois, e com quais
    regras.
-5. Confirmar se os valores de teste (24 horas, taxa de R$ 5,00,
-   pedido mínimo de R$ 20,00 e área "Brasília inteiro") valem
-   também para ir ao ar, ou se mudam.
+5. Confirmar se os valores de teste (24 horas, taxa promocional de
+   R$ 5,00, pedido mínimo de R$ 20,00 e área "Brasília inteiro")
+   valem também para ir ao ar, ou se mudam. A taxa cheia da
+   entrega imediata (R$ 15,00) é PROVISÓRIA e precisa ser
+   confirmada com a cliente, assim como o horário de corte do
+   lote (12h) e o texto do aviso vermelho.
+6. WhatsApp da loja SQSW 105: na arte está com 8 dígitos
+   ((61) 9136-3395). Confirmar com a cliente se é 99136-3395. Os
+   CEPs das lojas SQSW 105 e CLN 115 também não foram informados.
+7. Horários das lojas: o Cristiano pediu, a proprietária ainda não
+   passou (os áudios de 01/12/2026 não trazem). Hoje a loja
+   funciona 24 horas em todos os dias (valor de teste).
 
 ## Mercado Pago
 
@@ -301,3 +314,57 @@ Replicado do painel e da vitrine da Pizzaria Master, observados ao vivo em 03/12
 - **Modal do produto:** tinha DOIS X (o do Dialog base + um próprio no cabeçalho) — ficou só o do Dialog. O botão "ADICIONAR AO CARRINHO · R$ ..." era cortado porque o `Button` base tem `whitespace-nowrap` e o texto não quebrava: agora permite quebra de linha e o rodapé (quantidade + botão) continua fixo e inteiro, com altura máxima 90dvh e foto menor no desktop.
 - **Resumo do checkout fixo:** a mesma causa do "Seu Pedido" — o grid do checkout tinha `items-start`, então o `sticky` do resumo não tinha onde grudar. Sem ele, o resumo acompanha a rolagem.
 - **Verificação:** esbuild nos arquivos alterados e releitura no head novo; tsc/build completo NÃO rodado (sem checkout com node_modules aqui) — a confirmação real vem do build do Pages e da conferência visual. Não verificado visualmente nesta entrega.
+
+## 3 lojas, 2 taxas e aviso de corte (03/12/2026)
+
+Pedido da proprietária Nilo (áudios de 01/12/2026, transcritos em
+`~/workspace/transcripts/emporio-*.txt`, arte "Visite nossas lojas").
+
+- **3 lojas, só retirada.** Sudoeste SQSW 105, Sudoeste SQSW 300 e
+  Asa Norte CLN 115 (endereços e WhatsApps da arte). Quem escolhe
+  Retirada vê as 3 como cartões e escolhe uma, na vitrine, no
+  carrinho e no checkout; a loja escolhida fica salva no pedido
+  (campos `pickupStoreId`/`pickupStoreName`/`pickupStoreAddress`/
+  `pickupStoreWhatsapp`) e aparece no checkout, na tela de sucesso,
+  no detalhe do pedido no painel e no texto do WhatsApp. A aba
+  Endereço (endereço único) foi substituída pela aba **Lojas** em
+  Definições; o endereço antigo migrou para a loja SQSW 300 e o
+  endereço único não vence mais sobre a escolha. Sem loja ativa, a
+  retirada cai no endereço único antigo (legado).
+- **Entregador varia** (terceirizado, Uber ou funcionário dela):
+  sem cadastro de entregador, como ela pediu.
+- **Taxa em dois níveis.** Programada (lote, taxa promocional de
+  R$ 5,00, com frete grátis acima de R$ 150) e imediata (taxa cheia
+  de **R$ 15,00, PROVISÓRIA**, sempre cobrada, sem frete grátis).
+  O cliente escolhe no checkout; a escolha (`deliveryType`) fica
+  no pedido e aparece no resumo, na tela de sucesso, no painel e
+  no WhatsApp. Padrão: programada.
+- **Corte do lote (12h).** Pedidos feitos até as 12h entram no lote
+  do dia e são entregues à tarde; depois das 12h, só na manhã
+  seguinte — salvo com taxa cheia. O motoboy recolhe tudo de manhã
+  e sai entregando de uma vez; na imediata ele se desloca só para
+  aquele pedido. O prazo aparece no checkout ("Receba hoje à
+  tarde" / "Receba amanhã de manhã" / "Receba hoje, a qualquer
+  hora") e muda com o horário e com o agendamento.
+- **Aviso vermelho.** Faixa de atenção em vermelho ao abrir o app,
+  abaixo do cartão da loja e acima do cardápio (não é pop-up):
+  "Atenção: pedidos feitos até as 12h são entregues no mesmo dia,
+  à tarde. Pedidos feitos após as 12h são entregues na manhã do
+  dia seguinte. Precisa receber hoje fora desse horário? Escolha a
+  entrega imediata no checkout." Texto, corte e mostrar/ocultar
+  ficam em Definições > Opções de Entrega; `{hora}` no texto vira
+  o corte ("12h").
+- **Onde editar no painel** (`/painel/admin/definicoes`): aba
+  **Lojas** (nome, endereço, complemento, WhatsApp, ativa por loja,
+  botão "Restaurar lojas padrão"); aba **Opções de Entrega**, card
+  "Entrega imediata e corte do lote" (taxa cheia com selo de valor
+  provisório e caixa "confirmada com a cliente", corte, texto do
+  aviso e interruptor do aviso). Tudo na mesma chave localStorage
+  de settings de sempre.
+- **Verificação:** esbuild nos arquivos alterados e simulação em
+  Node da migração de settings antigos (endereço antigo preservado
+  na SQSW 300; round-trip das lojas; validação de nenhuma loja
+  ativa, corte inválido e taxa negativa). tsc/build completo NÃO
+  rodado (sem checkout com node_modules aqui) — a confirmação real
+  vem do build do Pages e da conferência visual. Não verificado
+  visualmente nesta entrega.
