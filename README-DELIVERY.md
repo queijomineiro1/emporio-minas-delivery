@@ -304,7 +304,7 @@ Replicado do painel e da vitrine da Pizzaria Master, observados ao vivo em 03/12
 - **Modal "Definições da tela de pedidos" mais largo (`src/pages/admin/AdminOrdersPage.tsx`):** diálogo `sm:max-w-2xl`, dividido em duas colunas — visualização/atualização/impressão, telefone, nome e notificação numa coluna; som de notificação, lista de sons e "Testar som" na outra. Conteúdo idêntico, só o layout mudou.
 - **Oferta no cadastro do produto (`src/components/admin/product-form/GeneralTab.tsx`, `types.ts`, `src/pages/admin/AdminProductsPage.tsx`):** seção PROMOÇÕES no fim da aba Geral, como no modelo: UM interruptor "Oferta"; ao ligar, aparecem só mais dois campos — "Preço da oferta (R$)" (o mesmo preço promocional da seção Preços) e "Imagem da Oferta (370 x 220)" com botão SELECIONAR (upload para o bucket `product-images` do Supabase, mesmo da aba Imagens; sem imagem própria, usa a foto do produto). Não há % de desconto, data de início/fim, agendamento nem dias da semana — os campos `sale_start`, `sale_end` e `offer_days` já existiam no cadastro e foram mantidos como estavam. A marcação e a imagem ficam em `page_content` (`is_offer`, `offer_image_url`), sem coluna nova no banco. A lista de produtos mostra o selo OFERTA no produto em oferta.
 - **Oferta na vitrine — pop-up, não seção fixa (`src/components/OffersPopup.tsx`, `src/lib/offers.ts`):** ao abrir a vitrine, na primeira visita da sessão, abre o pop-up "Ofertas Imperdíveis": uma oferta por vez, foto grande, selo vermelho "OFERTA", preço antigo riscado em cinza, preço novo em verde grande e negrito, botão "Quero este!" (abre o modal de detalhe do produto), setas circulares brancas nas laterais e X para fechar (clicar fora também fecha). Não foi criada seção fixa de ofertas no meio da página, nem tela/lista só de ofertas. Regra de oferta: marcado como oferta E preço promocional menor que o normal; sem marcação explícita, preço promocional menor que o normal também conta (compatibilidade com o catálogo que já tem `sale_price`); marcação explícita "não é oferta" desliga. Só entram produtos com estoque. No cardápio, o produto em oferta mostra os dois preços (já existia no `ProductCard`) e agora também o selo OFERTA.
-- **Cartão da loja (`src/components/StoreCard.tsx`):** cartão branco arredondado sobre a capa, logo abaixo do hero (o vídeo continua no topo): logo à esquerda, nome em negrito grande com selo verde "● ABERTO" (ou vermelho "FECHADO") ao lado, linha com cidade | taxa de entrega | botão "Mais informações", 5 estrelas vazias + "(0)" — sem avaliação inventada — e botão de WhatsApp (círculo verde) no canto direito. Aberto/Fechado é calculado do horário do dia (aba Horário das Definições) e do interruptor "Loja ativa" (`isStoreOpenNow`, em `src/config/delivery.ts`). "Mais informações" abre modal com horário, formas de pagamento, pedido mínimo, tempo estimado e endereço de retirada, todos lidos das Definições.
+- **Cartão da loja (`src/components/StoreCard.tsx`):** cartão branco arredondado sobre a capa, logo abaixo do hero (o vídeo continua no topo): logo à esquerda, nome em negrito grande com selo verde "● ABERTO" (ou vermelho "FECHADO") ao lado, linha com cidade | taxa de entrega | botão "Mais informações", 5 estrelas vazias + "(0)" — sem avaliação inventada — e botão de WhatsApp (círculo verde) no canto direito. Aberto/Fechado é calculado do horário DA LOJA do selo (Retirada: loja escolhida; Entrega: loja que atende a entrega) e do interruptor "Loja ativa" (`storeBadgeStatus` / `badgeStatus`, em `src/config/delivery.ts` e `src/contexts/DeliveryContext.tsx`). O horário global (aba Horário das Definições) não move mais o selo nem trava pedidos. "Mais informações" abre modal com horário, formas de pagamento, pedido mínimo, tempo estimado e endereço de retirada, todos lidos das Definições.
 - **"Seu Pedido" fixo à direita (`src/components/DeliverySideCart.tsx`):** só no desktop (`hidden lg:block`), painel branco fixo com ícone de sacola, título "Seu Pedido", "Ver tempo de entrega" abaixo (mostra o tempo estimado das Definições), estado vazio ("Carrinho vazio / Explore nosso menu..."), itens com quantidade e remoção, subtotal, taxa, desconto (quando há cupom) e total, e botão grande "Finalizar Pedido" no rodapé (vai para `/delivery/checkout`). Sem cartão "Cashback Ativo" (cashback não decidido na Empório). No mobile, nada muda: o carrinho continua no botão do cabeçalho. A grade do cardápio passou a 3 colunas no desktop (4 no xl) para caber ao lado do painel.
 - **Categorias com ícone (`src/components/ProductGrid.tsx`, `src/components/CategoryIcon.tsx`):** os filtros passam a ser bolinhas/círculos com ícone dentro e o texto abaixo (Queijos, Doces, Charcutaria, Cachaças, Todas), com os ícones já usados no projeto (queijo e cachaça têm SVGs próprios; doces e charcutaria usam lucide). O Cristiano pediu ícone E texto abaixo — seguido o pedido dele, não o modelo (no modelo não há texto abaixo).
 - **Seções ocultas com volta pelo painel (`src/pages/Index.tsx`, `src/pages/admin/AdminDefinitionsPage.tsx`, `src/config/delivery.ts`):** "Descubra nossos sabores" e o banner "Tem mais que queijo, tem história" começam ocultos; a nova aba **Vitrine** das Definições tem um interruptor para cada um (padrão desligado). A faixa de confiança ("Compra 100% segura", "Entrega em Brasília", pagamento, atendimento humanizado) NÃO foi ocultada: foi movida para logo abaixo de "Quem experimenta recomenda" (antes ficava antes de "Novidades do Empório").
@@ -535,8 +535,35 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   (confirmado pela descrição do cadastro da CLN 115, que lista
   "61991363395"; na arte estava com 8 dígitos).
 - O horário GLOBAL do delivery NÃO mudou: continua "Aberto 24
-  horas" (Definições > Horário, valor de teste). Horário de loja
-  e horário de delivery são coisas diferentes; o selo
-  ABERTO/FECHADO do cartão da loja e a disponibilidade do
-  delivery continuam seguindo o horário global. Decidir com a
-  Nila o que vale para o delivery ir ao ar.
+  horas" (Definições > Horário, valor de teste) e NÃO trava
+  pedidos em lugar nenhum. Mas o selo ABERTO/FECHADO da vitrine
+  passou a seguir o horário DA LOJA (04/12/2026, ver seção
+  "Selo de aberto/fechado segue a loja"): na Retirada, a loja de
+  retirada escolhida; na Entrega, a loja que atende a entrega
+  (a mais perto da região escolhida, ou a SQSW 300 sem região).
+  Decidir com a Nila o que vale para o delivery ir ao ar.
+
+## Selo de aberto/fechado segue a loja (04/12/2026)
+- O selo no topo da vitrine, ao lado do seletor Entrega/Retirada
+  e no cabeçalho do modal "Mais informações" seguia o horário
+  global do delivery ("Aberto 24 horas", valor de teste) e
+  contradizia os horários das lojas. Agora ele segue o horário
+  da loja: `storeBadgeStatus` em `src/config/delivery.ts`
+  (`isStoreOpenAt` + `storeTodayHoursLabel`) e `badgeStore` /
+  `badgeStatus` em `src/contexts/DeliveryContext.tsx`.
+- Qual loja vale: Retirada → a loja de retirada escolhida
+  (resolvida como sempre: salva → região → padrão); Entrega →
+  a loja que atende a entrega, `regionStore(settings, region) ??
+  defaultPickupStore(settings)` (sem região, SQSW 300). Nenhuma
+  nova resolução de loja foi criada.
+- Textos do selo: aberto → "Aberto agora · Hoje: 8h–20h";
+  fechado e ainda abre hoje → "Fechado · abre às 8h"; fechado
+  sem horário hoje → "Fechado hoje"; fechado após o horário →
+  "Fechado agora · Hoje: 8h–20h". A bolinha do topo fica verde
+  quando aberto e vermelha quando fechado. O cabeçalho do modal
+  mostra o horário da semana da loja do selo
+  (`formatStoreHours`) e o "Hoje:" dela.
+- Com a loja desativada em Definições > Geral, o selo mostra
+  "Fechado agora". Sem nenhuma loja ativa, o selo volta ao
+  horário global. A aba Horário do painel continua existindo,
+  mas não move mais o selo nem trava pedidos.

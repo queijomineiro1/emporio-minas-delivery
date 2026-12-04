@@ -11,7 +11,7 @@ interface Props {
  * carrinho e no checkout do delivery.
  */
 const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
-  const { mode, setMode, settings } = useDelivery();
+  const { mode, setMode, settings, badgeStatus } = useDelivery();
 
   const options = [
     { value: "entrega" as const, label: "Entrega", icon: Truck },
@@ -73,7 +73,7 @@ const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
         </button>
       ))}
       <span className="hidden md:inline pl-1 pr-2 text-[11px] text-[#786C60]">
-        {settings.openingHoursLabel}
+        {badgeStatus.label}
       </span>
     </div>
   );

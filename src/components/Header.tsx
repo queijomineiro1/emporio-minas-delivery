@@ -18,7 +18,7 @@ interface HeaderProps {
 }
 
 const Header = ({ cartCount, cartBounce }: HeaderProps) => {
-  const { settings } = useDelivery();
+  const { settings, badgeStatus } = useDelivery();
 
   return (
     <>
@@ -37,11 +37,17 @@ const Header = ({ cartCount, cartBounce }: HeaderProps) => {
             />
           </Link>
 
-          {/* Status / horário do delivery */}
+          {/* Status / horário da loja do selo (Retirada: loja
+              escolhida; Entrega: loja que atende a entrega) */}
           <span className="hidden sm:flex items-center gap-1.5 text-xs lg:text-sm font-medium text-white/90 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-[#2E7D32] flex-shrink-0" aria-hidden="true" />
+            <span
+              className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                badgeStatus.open ? "bg-[#2E7D32]" : "bg-[#C91F26]"
+              }`}
+              aria-hidden="true"
+            />
             <Clock size={15} className="text-[#C98D1B] flex-shrink-0" />
-            <span className="truncate">{settings.openingHoursLabel}</span>
+            <span className="truncate">{badgeStatus.label}</span>
             <span className="hidden md:inline text-white/50">· {settings.deliveryAreaLabel}</span>
           </span>
 

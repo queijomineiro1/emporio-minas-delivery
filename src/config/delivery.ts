@@ -57,10 +57,11 @@ export interface PickupStore {
  * um intervalo para segunda a sábado e outro para o domingo.
  * Intervalo vazio ("") = fechado naquele bloco. Fonte: post da
  * própria loja no Instagram (@emporio_minas300, 19/10/2026, arte
- * "Horário de Funcionamento"). O horário das lojas NÃO muda o
- * horário global do delivery (hoje "Aberto 24 horas" em
- * Definições > Horário): horário de loja e horário de delivery
- * são coisas diferentes.
+ * "Horário de Funcionamento"). O selo de aberto/fechado da vitrine
+ * segue o horário DA LOJA (a escolhida na Retirada, a da entrega
+ * no modo Entrega). O horário global do delivery (Definições >
+ * Horário, hoje "Aberto 24 horas") não trava pedidos e não move
+ * mais o selo.
  */
 export interface StoreHours {
   /** Segunda a sábado, abertura ("HH:MM") ou "" quando fechado. */
@@ -167,6 +168,85 @@ export function formatStoreHours(store: PickupStore): string {
       ? `Dom ${shortHour(h.sundayOpen)}–${shortHour(h.sundayClose)}`
       : "Dom fechado";
   return `${weekday} · ${sunday}`;
+}
+
+/** "HH:MM" → minutos desde 00:00; inválido/vazio → null. */
+function timeToMinutes(time: string): number | null {
+  if (!time) return null;
+  const [hh, mm] = time.split(":").map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+  return hh * 60 + mm;
+}
+
+/** Intervalo de hoje de uma loja: domingo usa o bloco de domingo,
+ *  os demais dias usam o bloco de segunda a sábado. Intervalo
+ *  incompleto (só abertura ou só fechamento) = fechado. */
+function storeTodayInterval(
+  store: PickupStore,
+  now: Date
+): { open: number; close: number } | null {
+  const h = store.hours;
+  const sunday = now.getDay() === 0;
+  const open = timeToMinutes(sunday ? h.sundayOpen : h.weekdayOpen);
+  const close = timeToMinutes(sunday ? h.sundayClose : h.weekdayClose);
+  if (open === null || close === null) return null;
+  return { open, close };
+}
+
+/** A loja está aberta agora, pelo horário DELA (não pelo horário
+ *  global do delivery)? Intervalo vazio = fechado naquele dia. */
+export function isStoreOpenAt(
+  store: PickupStore,
+  now: Date = new Date()
+): boolean {
+  const interval = storeTodayInterval(store, now);
+  if (!interval) return false;
+  const current = now.getHours() * 60 + now.getMinutes();
+  return current >= interval.open && current <= interval.close;
+}
+
+/** Horário de hoje de uma loja: "8h–20h" ou "Fechado hoje". */
+export function storeTodayHoursLabel(
+  store: PickupStore,
+  now: Date = new Date()
+): string {
+  const interval = storeTodayInterval(store, now);
+  if (!interval) return "Fechado hoje";
+  return `${shortHour(
+    (now.getDay() === 0 ? store.hours.sundayOpen : store.hours.weekdayOpen) ||
+      ""
+  )}–${shortHour(
+    (now.getDay() === 0 ? store.hours.sundayClose : store.hours.weekdayClose) ||
+      ""
+  )}`;
+}
+
+/**
+ * Texto do selo de aberto/fechado de uma loja, pelo horário dela:
+ * aberto → "Aberto agora · Hoje: 8h–20h"; fechado e ainda abre
+ * hoje → "Fechado · abre às 8h"; fechado sem horário hoje →
+ * "Fechado hoje"; fechado após o horário → "Fechado agora ·
+ * Hoje: 8h–20h".
+ */
+export function storeBadgeStatus(
+  store: PickupStore,
+  now: Date = new Date()
+): { open: boolean; label: string } {
+  const interval = storeTodayInterval(store, now);
+  if (!interval) return { open: false, label: "Fechado hoje" };
+  const current = now.getHours() * 60 + now.getMinutes();
+  const today = storeTodayHoursLabel(store, now);
+  if (current < interval.open) {
+    const openHour = shortHour(
+      (now.getDay() === 0 ? store.hours.sundayOpen : store.hours.weekdayOpen) ||
+        ""
+    );
+    return { open: false, label: `Fechado · abre às ${openHour}` };
+  }
+  if (current <= interval.close) {
+    return { open: true, label: `Aberto agora · Hoje: ${today}` };
+  }
+  return { open: false, label: `Fechado agora · Hoje: ${today}` };
 }
 
 /** Endereço completo de uma loja, montado dos campos estruturados. */

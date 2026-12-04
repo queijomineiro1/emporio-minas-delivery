@@ -21,16 +21,16 @@ import {
   formatBRL,
   formatPhoneDisplay,
   formatStoreHours,
-  isStoreOpenNow,
+  storeTodayHoursLabel,
   todayHoursLabel,
   whatsappDigits,
 } from "@/config/delivery";
 import logo from "@/assets/logo-emporio-oficial.png";
 
 export default function StoreCard() {
-  const { settings } = useDelivery();
+  const { settings, badgeStore, badgeStatus } = useDelivery();
   const [infoOpen, setInfoOpen] = useState(false);
-  const open = isStoreOpenNow(settings);
+  const open = badgeStatus.open;
   const whatsappHref = `https://wa.me/${whatsappDigits(settings.whatsappNumber)}?text=${encodeURIComponent(
     "Olá! Quero fazer um pedido no Empório Minas."
   )}`;
@@ -126,11 +126,14 @@ export default function StoreCard() {
                 <Clock size={13} /> Horário de funcionamento
               </p>
               <p className="mt-1 text-[#1A1613] font-medium">
-                {settings.openingHoursLabel}
+                {badgeStore ? formatStoreHours(badgeStore) : settings.openingHoursLabel}
               </p>
               <p className="text-xs text-[#786C60]">
-                Hoje: {todayHoursLabel(settings)} ·{" "}
-                {open ? "Aberto agora" : "Fechado agora"}
+                Hoje:{" "}
+                {badgeStore
+                  ? storeTodayHoursLabel(badgeStore)
+                  : todayHoursLabel(settings)}{" "}
+                · {open ? "Aberto agora" : "Fechado agora"}
               </p>
             </div>
             <div>

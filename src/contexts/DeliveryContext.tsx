@@ -3,11 +3,13 @@ import {
   DELIVERY_SETTINGS_CHANGED_EVENT,
   activePickupStores,
   defaultPickupStore,
+  isStoreOpenNow,
   loadDeliverySettings,
   pickupStoreById,
   regionStore,
   resetDeliverySettings,
   saveDeliverySettings,
+  storeBadgeStatus,
   type DeliveryMode,
   type DeliverySettings,
   type PickupStore,
@@ -30,6 +32,15 @@ interface DeliveryContextValue {
   pickupStoreId: string | null;
   setPickupStoreId: (id: string) => void;
   pickupStore: PickupStore | null;
+  /** Loja do selo de aberto/fechado: na Retirada, a loja de
+   *  retirada escolhida; na Entrega, a loja que atende a entrega
+   *  (a mais perto da região escolhida, ou a SQSW 300 sem região).
+   *  Sem loja ativa, null e o selo volta ao horário global. */
+  badgeStore: PickupStore | null;
+  /** Selo já resolvido ({ open, label }): segue o horário da
+   *  badgeStore; com a loja desativada em Definições > Geral,
+   *  sempre fechado; sem loja, segue o horário global. */
+  badgeStatus: { open: boolean; label: string };
 }
 
 const DeliveryContext = createContext<DeliveryContextValue | null>(null);
@@ -128,6 +139,28 @@ export function DeliveryProvider({ children }: { children: ReactNode }) {
     setPickupStoreIdState(id);
   }, []);
 
+  // A loja do selo: na Retirada, a loja de retirada já resolvida;
+  // na Entrega, a loja que atende a entrega (a mais perto da
+  // região escolhida, ou a padrão SQSW 300 sem região). Reusa as
+  // mesmas resoluções da retirada, sem criar uma nova.
+  const badgeStore = useMemo<PickupStore | null>(() => {
+    if (mode === "retirada") return pickupStore;
+    return regionStore(settings, region) ?? defaultPickupStore(settings);
+  }, [mode, pickupStore, settings, region]);
+
+  // Selo já resolvido: horário da badgeStore; loja desativada em
+  // Definições > Geral fecha o selo; sem loja, volta ao global.
+  const badgeStatus = useMemo<{ open: boolean; label: string }>(() => {
+    if (!settings.storeActive) return { open: false, label: "Fechado agora" };
+    if (!badgeStore) {
+      return {
+        open: isStoreOpenNow(settings),
+        label: settings.openingHoursLabel,
+      };
+    }
+    return storeBadgeStatus(badgeStore);
+  }, [settings, badgeStore]);
+
   const setRegion = useCallback((next: string | null) => {
     setRegionState(next);
   }, []);
@@ -168,10 +201,12 @@ export function DeliveryProvider({ children }: { children: ReactNode }) {
       pickupStoreId: pickupStore?.id ?? null,
       setPickupStoreId,
       pickupStore,
+      badgeStore,
+      badgeStatus,
       region,
       setRegion,
     }),
-    [mode, settings, updateSettings, resetSettings, pickupStore, setPickupStoreId, region, setRegion]
+    [mode, settings, updateSettings, resetSettings, pickupStore, setPickupStoreId, region, setRegion, badgeStore, badgeStatus]
   );
 
   return <DeliveryContext.Provider value={value}>{children}</DeliveryContext.Provider>;
