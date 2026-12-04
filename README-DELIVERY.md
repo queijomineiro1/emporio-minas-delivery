@@ -206,12 +206,17 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
    FICTÍCIAS DE TESTE (programada R$ 10,00, imediata R$ 25,00) e
    precisam ser confirmadas com a cliente, assim como o horário de
    corte do lote (12h) e o texto do aviso vermelho.
-6. WhatsApp da loja SQSW 105: na arte está com 8 dígitos
-   ((61) 9136-3395). Confirmar com a cliente se é 99136-3395. Os
+6. WhatsApp da loja SQSW 105 CONFIRMADO como (61) 99136-3395 em
+   04/12/2026: na arte estava com 8 dígitos ((61) 9136-3395), e a
+   descrição do cadastro da CLN 115 lista "61991363395". Os
    CEPs das lojas SQSW 105 e CLN 115 também não foram informados.
-7. Horários das lojas: o Cristiano pediu, a proprietária ainda não
-   passou (os áudios de 01/12/2026 não trazem). Hoje a loja
-   funciona 24 horas em todos os dias (valor de teste).
+7. Horários das lojas CONFIGURADOS em 04/12/2026 (ver seção
+   "Horários das lojas (04/12/2026)" no fim do arquivo), com duas
+   divergências a confirmar com a cliente. O horário GLOBAL do
+   delivery continua 24 horas (valor de teste, em Definições >
+   Horário): horário de loja e horário de delivery são coisas
+   diferentes, e o que vale para o delivery ir ao ar ainda é
+   decisão pendente para a Nila.
 
 ## Mercado Pago
 
@@ -506,3 +511,32 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   aparece no cartão da vitrine. Os arquivos das abas removidas
   (ShippingTab, SeoTab, ProductPageTab, MarketplacesTab,
   ProductPagePreview) ficaram órfãos no repositório, sem uso.
+
+## Horários das lojas (04/12/2026)
+- Cada loja ganhou horários editáveis no painel (Definições >
+  Lojas, junto aos dados da loja): modelo compacto "Segunda a
+  sábado" (abertura/fechamento) + "Domingo" (abertura/fechamento
+  ou fechado). Os horários aparecem para o cliente no modal "Mais
+  informações" (lista das 3 lojas) e no cartão de cada loja na
+  escolha da retirada. Fonte: post da própria loja no Instagram
+  (@emporio_minas300, 19/10/2026, arte "Horário de Funcionamento").
+- Horários configurados (padrão, editável no painel):
+  - SQSW 105: segunda a sábado 8h–20h, domingo 8h–14h.
+  - SQSW 300: segunda a sábado 9h–21h, domingo FECHADO.
+  - CLN 115: segunda a sábado 8h–20h, domingo FECHADO.
+- DIVERGÊNCIAS a confirmar com a cliente (Nila): o cadastro do
+  Google/Instagram lista o sábado da SQSW 300 como 8h–20h (não
+  9h–21h) e o domingo da CLN 115 como 8h–13h (não fechado). Um
+  post no Facebook de 14/11/2026 também diz segunda a sábado
+  8h–20h para a SQSW 300. As divergências ficam registradas só
+  aqui, no README; não aparecem no painel nem na vitrine. Nada
+  foi resolvido por conta própria.
+- WhatsApp da SQSW 105 corrigido para (61) 99136-3395
+  (confirmado pela descrição do cadastro da CLN 115, que lista
+  "61991363395"; na arte estava com 8 dígitos).
+- O horário GLOBAL do delivery NÃO mudou: continua "Aberto 24
+  horas" (Definições > Horário, valor de teste). Horário de loja
+  e horário de delivery são coisas diferentes; o selo
+  ABERTO/FECHADO do cartão da loja e a disponibilidade do
+  delivery continuam seguindo o horário global. Decidir com a
+  Nila o que vale para o delivery ir ao ar.

@@ -20,6 +20,7 @@ import {
   composeStoreAddress,
   formatBRL,
   formatPhoneDisplay,
+  formatStoreHours,
   isStoreOpenNow,
   todayHoursLabel,
   whatsappDigits,
@@ -173,6 +174,9 @@ export default function StoreCard() {
                     <div key={store.id}>
                       <p className="text-[#1A1613] font-medium">{store.name}</p>
                       <p className="text-[#1A1613]">{composeStoreAddress(store)}</p>
+                      <p className="text-xs text-[#786C60] flex items-center gap-1">
+                        <Clock size={12} /> {formatStoreHours(store)}
+                      </p>
                       {store.whatsapp && (
                         <p className="text-xs text-[#786C60]">
                           WhatsApp {formatPhoneDisplay(store.whatsapp)}

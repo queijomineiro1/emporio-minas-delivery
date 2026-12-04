@@ -38,6 +38,7 @@ import {
   composeStoreAddress,
   defaultPickupStores,
   defaultRegionStores,
+  formatStoreHours,
   maskPhoneDisplay,
   normalizeCep,
   normalizeCnpj,
@@ -47,6 +48,7 @@ import {
   type DeliverySettings,
   type PickupStore,
   type RegionStore,
+  type StoreHours,
 } from "@/config/delivery";
 import { maskCep } from "@/lib/masks";
 import AdminMercadoPagoPage from "./AdminMercadoPagoPage";
@@ -204,7 +206,7 @@ function toForm(s: DeliverySettings): FormState {
     deliveryAreaLabel: s.deliveryAreaLabel,
     openingHoursLabel: s.openingHoursLabel,
     hoursByDay: { ...s.hoursByDay },
-    stores: s.stores.map((store) => ({ ...store })),
+    stores: s.stores.map((store) => ({ ...store, hours: { ...store.hours } })),
     regions: [...s.regions],
     regionStores: s.regionStores.map((r) => ({ ...r })),
     addressStreet: s.addressStreet,
@@ -312,12 +314,46 @@ export default function AdminDefinitionsPage() {
     setSaved(false);
   };
 
+  // Lojas de retirada (aba Lojas): edita o horário de uma loja
+  // (segunda a sábado + domingo; domingo fechado = horários vazios).
+  const setStoreHours = (index: number, patch: Partial<StoreHours>) => {
+    setForm((prev) => ({
+      ...prev,
+      stores: prev.stores.map((s, i) =>
+        i === index ? { ...s, hours: { ...s.hours, ...patch } } : s
+      ),
+    }));
+    setSaved(false);
+  };
+
+  // Domingo da loja: liga/desliga. Ao ligar sem horário, começa
+  // com 8h–14h (o horário de domingo da SQSW 105); ao desligar,
+  // limpa os dois horários (domingo fechado).
+  const setStoreSundayOpen = (index: number, open: boolean) => {
+    setForm((prev) => ({
+      ...prev,
+      stores: prev.stores.map((s, i) => {
+        if (i !== index) return s;
+        if (!open) return { ...s, hours: { ...s.hours, sundayOpen: "", sundayClose: "" } };
+        return {
+          ...s,
+          hours: {
+            ...s.hours,
+            sundayOpen: s.hours.sundayOpen || "08:00",
+            sundayClose: s.hours.sundayClose || "14:00",
+          },
+        };
+      }),
+    }));
+    setSaved(false);
+  };
+
   const restoreDefaultStores = () => {
     setForm((prev) => ({ ...prev, stores: defaultPickupStores() }));
     setSaved(false);
     toast({
       title: "Lojas padrão restauradas",
-      description: "Os endereços e WhatsApps voltaram aos valores padrão. Salve para valer.",
+      description: "Endereços, WhatsApps e horários voltaram aos valores padrão. Salve para valer.",
     });
   };
 
@@ -903,6 +939,65 @@ export default function AdminDefinitionsPage() {
                     </div>
                   </div>
                   {fieldError(errors, `store-${i}-address`)}
+                  <div className="space-y-3 rounded-lg border p-3">
+                    <p className="text-sm font-medium">Horário da loja</p>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor={`def-store-${i}-weekday-open`}>Segunda a sábado</Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id={`def-store-${i}-weekday-open`}
+                            type="time"
+                            value={store.hours.weekdayOpen}
+                            onChange={(e) => setStoreHours(i, { weekdayOpen: e.target.value })}
+                            className="w-28"
+                          />
+                          <span className="text-sm text-muted-foreground">às</span>
+                          <Input
+                            id={`def-store-${i}-weekday-close`}
+                            type="time"
+                            value={store.hours.weekdayClose}
+                            onChange={(e) => setStoreHours(i, { weekdayClose: e.target.value })}
+                            className="w-28"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor={`def-store-${i}-sunday-open`}>Domingo</Label>
+                          <label className="flex items-center gap-2 text-sm cursor-pointer">
+                            <span className="text-muted-foreground">Aberto</span>
+                            <Switch
+                              checked={Boolean(store.hours.sundayOpen || store.hours.sundayClose)}
+                              onCheckedChange={(v) => setStoreSundayOpen(i, v)}
+                            />
+                          </label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id={`def-store-${i}-sunday-open`}
+                            type="time"
+                            value={store.hours.sundayOpen}
+                            disabled={!store.hours.sundayOpen && !store.hours.sundayClose}
+                            onChange={(e) => setStoreHours(i, { sundayOpen: e.target.value })}
+                            className="w-28"
+                          />
+                          <span className="text-sm text-muted-foreground">às</span>
+                          <Input
+                            id={`def-store-${i}-sunday-close`}
+                            type="time"
+                            value={store.hours.sundayClose}
+                            disabled={!store.hours.sundayOpen && !store.hours.sundayClose}
+                            onChange={(e) => setStoreHours(i, { sundayClose: e.target.value })}
+                            className="w-28"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Na vitrine: {formatStoreHours(store)}
+                    </p>
+                  </div>
                   <div className="rounded-lg bg-muted/40 p-3 text-sm">
                     <p className="text-xs text-muted-foreground">Endereço da loja:</p>
                     <p className="font-medium">
@@ -921,8 +1016,8 @@ export default function AdminDefinitionsPage() {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Restaurar volta as 3 lojas aos endereços e WhatsApps
-                padrão. Depois clique em "Salvar definições" para valer.
+                Restaurar volta as 3 lojas aos endereços, WhatsApps e
+                horários padrão. Depois clique em "Salvar definições" para valer.
               </p>
             </CardContent>
           </Card>

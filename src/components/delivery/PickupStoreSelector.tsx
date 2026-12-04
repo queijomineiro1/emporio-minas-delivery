@@ -3,12 +3,13 @@
 // vitrine (quando o modo é Retirada), no carrinho e no checkout.
 // A escolha fica salva no navegador e vai para o pedido. Sem loja
 // ativa, não mostra nada: a retirada cai no endereço único antigo.
-import { MapPin, MessageCircle, Store } from "lucide-react";
+import { Clock, MapPin, MessageCircle, Store } from "lucide-react";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import {
   activePickupStores,
   composeStoreAddress,
   formatPhoneDisplay,
+  formatStoreHours,
 } from "@/config/delivery";
 
 export default function PickupStoreSelector() {
@@ -48,6 +49,10 @@ export default function PickupStoreSelector() {
               <span className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#52463C]">
                 <MapPin size={13} className="mt-0.5 shrink-0 text-[#C98D1B]" />
                 {composeStoreAddress(store)}
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 text-xs text-[#786C60]">
+                <Clock size={13} className="shrink-0" />
+                {formatStoreHours(store)}
               </span>
               {store.whatsapp && (
                 <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#2E7D32]">

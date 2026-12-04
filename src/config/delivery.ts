@@ -48,15 +48,38 @@ export interface PickupStore {
   /** Só dígitos, com DDD, ex.: "61993723973". */
   whatsapp: string;
   active: boolean;
+  /** Horário da loja (editável no painel, Definições > Lojas). */
+  hours: StoreHours;
 }
 
 /**
- * As 3 lojas, da arte "Visite nossas lojas" (01/12/2026).
- * ATENÇÃO — SQSW 105: na arte o WhatsApp está com 8 dígitos
- * ((61) 9136-3395); a proprietária só corrigiu o da SQSW 300 no
- * áudio das 19:46 (9372-3973 → 99372-3973). Confirmar com ela se
- * o da SQSW 105 é 99136-3395 antes de divulgar. O CEP das lojas
- * SQSW 105 e CLN 115 não foi informado; fica vazio até confirmarem.
+ * Horário de uma loja de retirada, modelo compacto (04/12/2026):
+ * um intervalo para segunda a sábado e outro para o domingo.
+ * Intervalo vazio ("") = fechado naquele bloco. Fonte: post da
+ * própria loja no Instagram (@emporio_minas300, 19/10/2026, arte
+ * "Horário de Funcionamento"). O horário das lojas NÃO muda o
+ * horário global do delivery (hoje "Aberto 24 horas" em
+ * Definições > Horário): horário de loja e horário de delivery
+ * são coisas diferentes.
+ */
+export interface StoreHours {
+  /** Segunda a sábado, abertura ("HH:MM") ou "" quando fechado. */
+  weekdayOpen: string;
+  /** Segunda a sábado, fechamento ("HH:MM") ou "". */
+  weekdayClose: string;
+  /** Domingo, abertura ("HH:MM") ou "" quando fechado. */
+  sundayOpen: string;
+  /** Domingo, fechamento ("HH:MM") ou "". */
+  sundayClose: string;
+}
+
+/**
+ * As 3 lojas, da arte "Visite nossas lojas" (01/12/2026) e do post
+ * de horários da própria loja no Instagram (19/10/2026).
+ * WhatsApp da SQSW 105 confirmado como 99136-3395: na arte estava
+ * com 8 dígitos ((61) 9136-3395), e a descrição do cadastro da
+ * CLN 115 lista "61991363395". O CEP das lojas SQSW 105 e CLN 115
+ * não foi informado; fica vazio.
  */
 export function defaultPickupStores(): PickupStore[] {
   return [
@@ -72,6 +95,12 @@ export function defaultPickupStores(): PickupStore[] {
       cep: "",
       whatsapp: "61991363395",
       active: true,
+      hours: {
+        weekdayOpen: "08:00",
+        weekdayClose: "20:00",
+        sundayOpen: "08:00",
+        sundayClose: "14:00",
+      },
     },
     {
       id: "sqsw-300",
@@ -85,6 +114,12 @@ export function defaultPickupStores(): PickupStore[] {
       cep: "70673-020",
       whatsapp: "61993723973",
       active: true,
+      hours: {
+        weekdayOpen: "09:00",
+        weekdayClose: "21:00",
+        sundayOpen: "",
+        sundayClose: "",
+      },
     },
     {
       id: "cln-115",
@@ -98,8 +133,40 @@ export function defaultPickupStores(): PickupStore[] {
       cep: "",
       whatsapp: "61996677425",
       active: true,
+      hours: {
+        weekdayOpen: "08:00",
+        weekdayClose: "20:00",
+        sundayOpen: "",
+        sundayClose: "",
+      },
     },
   ];
+}
+
+/** "08:00" → "8h"; "08:30" → "8h30"; "" → "". */
+function shortHour(time: string): string {
+  if (!time) return "";
+  const [h, m] = time.split(":");
+  const hour = Number(h);
+  if (!Number.isFinite(hour)) return "";
+  return m && m !== "00" ? `${hour}h${m}` : `${hour}h`;
+}
+
+/**
+ * Rótulo do horário de uma loja, ex.: "Seg–sáb 8h–20h · Dom 8h–14h"
+ * ou "Seg–sáb 9h–21h · Dom fechado". Bloco sem horário = fechado.
+ */
+export function formatStoreHours(store: PickupStore): string {
+  const h = store.hours;
+  const weekday =
+    h.weekdayOpen && h.weekdayClose
+      ? `Seg–sáb ${shortHour(h.weekdayOpen)}–${shortHour(h.weekdayClose)}`
+      : "Seg–sáb fechado";
+  const sunday =
+    h.sundayOpen && h.sundayClose
+      ? `Dom ${shortHour(h.sundayOpen)}–${shortHour(h.sundayClose)}`
+      : "Dom fechado";
+  return `${weekday} · ${sunday}`;
 }
 
 /** Endereço completo de uma loja, montado dos campos estruturados. */
@@ -862,9 +929,48 @@ function asLoadingPhrases(value: unknown): string[] {
   return phrases.length > 0 ? phrases : [...DEFAULT_LOADING_PHRASES];
 }
 
+/** "HH:MM" normalizado, preservando "" (vazio = fechado). */
+function normalizeTimeOrEmpty(value: string): string {
+  const v = value.trim();
+  if (v === "") return "";
+  return normalizeTime(v);
+}
+
+/**
+ * Horário de uma loja: lê o objeto salvo (ou o texto antigo
+ * "8h–20h", aceito por compatibilidade) e preenche o que faltar
+ * com o padrão da loja. Lojas salvas antes dos horários ganham
+ * o horário-padrão da loja.
+ */
+function asStoreHours(value: unknown, fallback: StoreHours): StoreHours {
+  const fb = { ...fallback };
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (text === "") return fb;
+    const m = text.match(/(\d{1,2}:\d{2})\s*(?:-|às|as)\s*(\d{1,2}:\d{2})/);
+    if (m) {
+      return {
+        ...fb,
+        weekdayOpen: normalizeTime(m[1]),
+        weekdayClose: normalizeTime(m[2]),
+      };
+    }
+    return fb;
+  }
+  if (isRecord(value)) {
+    return {
+      weekdayOpen: normalizeTimeOrEmpty(String(value.weekdayOpen ?? fb.weekdayOpen)),
+      weekdayClose: normalizeTimeOrEmpty(String(value.weekdayClose ?? fb.weekdayClose)),
+      sundayOpen: normalizeTimeOrEmpty(String(value.sundayOpen ?? fb.sundayOpen)),
+      sundayClose: normalizeTimeOrEmpty(String(value.sundayClose ?? fb.sundayClose)),
+    };
+  }
+  return fb;
+}
+
 /** Uma loja de retirada, com os campos validados e os padrões por campo. */
 function asPickupStore(value: unknown, fallback: PickupStore): PickupStore {
-  if (!isRecord(value)) return { ...fallback };
+  if (!isRecord(value)) return { ...fallback, hours: { ...fallback.hours } };
   return {
     id: asText(value.id, fallback.id) || fallback.id,
     name: asText(value.name, fallback.name),
@@ -877,6 +983,7 @@ function asPickupStore(value: unknown, fallback: PickupStore): PickupStore {
     cep: normalizeCep(String(value.cep ?? "")) || fallback.cep,
     whatsapp: whatsappDigits(String(value.whatsapp ?? "")) || fallback.whatsapp,
     active: asBoolean(value.active, fallback.active),
+    hours: asStoreHours(value.hours, fallback.hours),
   };
 }
 
@@ -900,9 +1007,10 @@ function asPickupStores(
     );
   }
   return defaults.map((d) => {
-    if (d.id !== "sqsw-300") return { ...d };
+    if (d.id !== "sqsw-300") return { ...d, hours: { ...d.hours } };
     return {
       ...d,
+      hours: { ...d.hours },
       street: asText(partial.addressStreet, d.street),
       number: asText(partial.addressNumber, d.number),
       complement: asText(partial.addressComplement, d.complement),
