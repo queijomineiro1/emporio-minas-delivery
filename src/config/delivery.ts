@@ -29,7 +29,7 @@ export const DELIVERY_TYPE_LABELS: Record<DeliveryType, string> = {
 
 /**
  * Uma loja de retirada da Empório Minas. As 3 lojas atendem SÓ
- * retirada (confirmado pela proprietária Nilo, áudios de
+ * retirada (confirmado pela proprietária Nila, áudios de
  * 01/12/2026): quem escolhe Retirada vê as 3 e escolhe uma; o
  * delivery é pedido no app e cai no telefone dela. O WhatsApp de
  * cada loja é o da arte "Visite nossas lojas".
@@ -177,7 +177,7 @@ export interface DeliverySettings {
   /** Taxa promocional: entrega em lote (programada). */
   deliveryFee: number;
   /** Taxa cheia: entrega imediata, a qualquer hora. Valor
-   *  PROVISÓRIO (R$ 15,00), a confirmar com a cliente. */
+   *  FICTÍCIO DE TESTE (R$ 25,00), a confirmar com a cliente. */
   expressDeliveryFee: number;
   /** false = valor provisório, ainda não confirmado com a cliente. */
   expressDeliveryFeeConfirmed: boolean;
@@ -306,24 +306,26 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   hoursConfirmed: true,
   openingHoursLabel: "Aberto 24 horas",
 
-  // TESTE: taxa de entrega de R$ 5,00, pedida pelo Cristiano para
-  // os testes. Vale para pedidos abaixo do limite de frete grátis:
-  // a partir de R$ 150,00 de subtotal a entrega fica grátis, regra
-  // já usada na página do carrinho do e-commerce e mantida na v1.
-  // Desde 03/12/2026 esta é a TAXA PROMOCIONAL (entrega em lote):
-  // pedidos até o corte entram no lote do motoboy; o frete grátis
-  // acima de R$ 150 continua valendo só para ela.
-  deliveryFeeConfirmed: true,
-  deliveryFee: 5,
+  // TESTE: taxa promocional de R$ 10,00 — valor FICTÍCIO DE
+  // TESTE, um pouco acima para a loja não sair perdendo (as taxas
+  // variam por distância). Vale para pedidos abaixo do limite de
+  // frete grátis: a partir de R$ 150,00 de subtotal a entrega fica
+  // grátis, regra já usada na página do carrinho do e-commerce e
+  // mantida na v1. Desde 03/12/2026 esta é a TAXA PROMOCIONAL
+  // (entrega em lote): pedidos até o corte entram no lote do
+  // motoboy; o frete grátis acima de R$ 150 continua valendo só
+  // para ela.
+  deliveryFeeConfirmed: false,
+  deliveryFee: 10,
   freeDeliveryThreshold: 150,
 
-  // PROVISÓRIO, a confirmar com a cliente (Nilo não passou o
-  // valor; R$ 15,00 é um palpite, não um preço da loja): taxa
-  // cheia da entrega imediata — o motoboy se desloca só para
-  // aquele pedido, a qualquer hora. A taxa cheia é sempre cobrada
-  // (não tem frete grátis) e aparece no painel com o selo
-  // "valor provisório".
-  expressDeliveryFee: 15,
+  // FICTÍCIO DE TESTE, a confirmar com a cliente (Nila não passou
+  // o valor; R$ 25,00 é um valor fictício, um pouco acima para a
+  // loja não sair perdendo): taxa cheia da entrega imediata — o
+  // motoboy se desloca só para aquele pedido, a qualquer hora. A
+  // taxa cheia é sempre cobrada (não tem frete grátis) e aparece no
+  // painel com o selo "valor provisório".
+  expressDeliveryFee: 25,
   expressDeliveryFeeConfirmed: false,
 
   // Corte do lote: pedidos feitos até as 12h entram no lote e são

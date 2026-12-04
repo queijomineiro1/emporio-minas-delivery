@@ -78,7 +78,8 @@ Valores pedidos pelo Cristiano só para os testes, em
 `src/config/delivery.ts`:
 
 - Horário: "Aberto 24 horas". Nenhum horário foi encontrado no site.
-- Taxa de entrega: R$ 5,00. A partir de R$ 150,00 de subtotal a
+- Taxa de entrega: R$ 10,00 (valor FICTÍCIO DE TESTE, um pouco
+  acima para a loja não sair perdendo). A partir de R$ 150,00 de subtotal a
   entrega fica grátis, regra já usada no carrinho do e-commerce e
   mantida aqui. Na retirada não há taxa.
 - Pedido mínimo: R$ 20,00. Verificado no checkout do delivery e
@@ -200,11 +201,11 @@ em `supabase/functions/` e o checkout antigo do e-commerce.
    o delivery usa UaiCoin, cashback ou nenhum dos dois, e com quais
    regras.
 5. Confirmar se os valores de teste (24 horas, taxa promocional de
-   R$ 5,00, pedido mínimo de R$ 20,00 e área "Brasília inteiro")
-   valem também para ir ao ar, ou se mudam. A taxa cheia da
-   entrega imediata (R$ 15,00) é PROVISÓRIA e precisa ser
-   confirmada com a cliente, assim como o horário de corte do
-   lote (12h) e o texto do aviso vermelho.
+   R$ 10,00, pedido mínimo de R$ 20,00 e área "Brasília inteiro")
+   valem também para ir ao ar, ou se mudam. As duas taxas são
+   FICTÍCIAS DE TESTE (programada R$ 10,00, imediata R$ 25,00) e
+   precisam ser confirmadas com a cliente, assim como o horário de
+   corte do lote (12h) e o texto do aviso vermelho.
 6. WhatsApp da loja SQSW 105: na arte está com 8 dígitos
    ((61) 9136-3395). Confirmar com a cliente se é 99136-3395. Os
    CEPs das lojas SQSW 105 e CLN 115 também não foram informados.
@@ -317,7 +318,7 @@ Replicado do painel e da vitrine da Pizzaria Master, observados ao vivo em 03/12
 
 ## 3 lojas, 2 taxas e aviso de corte (03/12/2026)
 
-Pedido da proprietária Nilo (áudios de 01/12/2026, transcritos em
+Pedido da proprietária Nila (áudios de 01/12/2026, transcritos em
 `~/workspace/transcripts/emporio-*.txt`, arte "Visite nossas lojas").
 
 - **3 lojas, só retirada.** Sudoeste SQSW 105, Sudoeste SQSW 300 e
@@ -334,8 +335,10 @@ Pedido da proprietária Nilo (áudios de 01/12/2026, transcritos em
 - **Entregador varia** (terceirizado, Uber ou funcionário dela):
   sem cadastro de entregador, como ela pediu.
 - **Taxa em dois níveis.** Programada (lote, taxa promocional de
-  R$ 5,00, com frete grátis acima de R$ 150) e imediata (taxa cheia
-  de **R$ 15,00, PROVISÓRIA**, sempre cobrada, sem frete grátis).
+  R$ 10,00, com frete grátis acima de R$ 150) e imediata (taxa cheia
+  de **R$ 25,00, FICTÍCIA DE TESTE**, sempre cobrada, sem frete
+  grátis). Ambas as taxas são valores fictícios de teste, um pouco
+  acima para a loja não sair perdendo, a confirmar com a Nila.
   O cliente escolhe no checkout; a escolha (`deliveryType`) fica
   no pedido e aparece no resumo, na tela de sucesso, no painel e
   no WhatsApp. Padrão: programada. A condição do frete grátis

@@ -95,6 +95,7 @@ type FormState = {
   minChangeValue: string;
   maxChangeValue: string;
   deliveryFee: string;
+  deliveryFeeConfirmed: boolean;
   deliveryFeeMode: "fixed" | "per_km";
   feePerKm: string;
   // Entrega em dois níveis (03/12/2026): taxa cheia (imediata) e
@@ -184,6 +185,7 @@ function toForm(s: DeliverySettings): FormState {
     minChangeValue: money(s.minChangeValue),
     maxChangeValue: money(s.maxChangeValue),
     deliveryFee: money(s.deliveryFee),
+    deliveryFeeConfirmed: s.deliveryFeeConfirmed,
     deliveryFeeMode: s.deliveryFeeMode,
     feePerKm: money(s.feePerKm),
     expressDeliveryFee: money(s.expressDeliveryFee),
@@ -350,6 +352,7 @@ export default function AdminDefinitionsPage() {
       minChangeValue: parseMoney(form.minChangeValue),
       maxChangeValue: parseMoney(form.maxChangeValue),
       deliveryFee: parseMoney(form.deliveryFee),
+      deliveryFeeConfirmed: form.deliveryFeeConfirmed,
       deliveryFeeMode: form.deliveryFeeMode,
       feePerKm: parseMoney(form.feePerKm),
       expressDeliveryFee: parseMoney(form.expressDeliveryFee),
@@ -886,9 +889,9 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Opções de entrega</CardTitle>
               <CardDescription>
                 Como a taxa é calculada e quando o frete é grátis. A taxa
-                promocional (R$ 5, entrega em lote) e o frete grátis
-                acima de R$ 150 são os valores de teste já decididos. A
-                taxa por km está desligada.
+                promocional (R$ 10, entrega em lote) e o frete grátis
+                acima de R$ 150 são valores fictícios de teste, a
+                confirmar com a Nila. A taxa por km está desligada.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -906,9 +909,24 @@ export default function AdminDefinitionsPage() {
                 {form.deliveryFeeMode === "fixed" && (
                   <div className="space-y-2 max-w-xs">
                     <Label htmlFor="def-delivery-fee">Taxa promocional (R$)</Label>
-                    <Input id="def-delivery-fee" value={form.deliveryFee} onChange={(e) => setField("deliveryFee", e.target.value)} inputMode="decimal" placeholder="5,00" />
+                    <Input id="def-delivery-fee" value={form.deliveryFee} onChange={(e) => setField("deliveryFee", e.target.value)} inputMode="decimal" placeholder="10,00" />
                     {fieldError(errors, "deliveryFee")}
                   </div>
+                )}
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Checkbox
+                    checked={form.deliveryFeeConfirmed}
+                    onCheckedChange={(v) => setBoolField("deliveryFeeConfirmed", !!v)}
+                  />
+                  <span className="text-sm">Taxa promocional confirmada com a cliente</span>
+                </label>
+                {!form.deliveryFeeConfirmed && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    Valor fictício de teste, a confirmar com a cliente: R$
+                    10,00 é um valor fictício, um pouco acima para a loja
+                    não sair perdendo. Marque a caixa acima quando ela
+                    confirmar o valor.
+                  </p>
                 )}
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -985,7 +1003,7 @@ export default function AdminDefinitionsPage() {
                     value={form.expressDeliveryFee}
                     onChange={(e) => setField("expressDeliveryFee", e.target.value)}
                     inputMode="decimal"
-                    placeholder="15,00"
+                    placeholder="25,00"
                   />
                   {fieldError(errors, "expressDeliveryFee")}
                   <p className="text-xs text-muted-foreground">
@@ -1020,10 +1038,11 @@ export default function AdminDefinitionsPage() {
               </label>
               {!form.expressDeliveryFeeConfirmed && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Valor provisório, a confirmar com a cliente: a
+                  Valor fictício de teste, a confirmar com a cliente: a
                   proprietária não passou o valor da taxa cheia; R$
-                  15,00 é um palpite, não um preço da loja. Marque a
-                  caixa acima quando ela confirmar o valor.
+                  25,00 é um valor fictício, um pouco acima para a loja
+                  não sair perdendo. Marque a caixa acima quando ela
+                  confirmar o valor.
                 </p>
               )}
               <div className="space-y-2">
