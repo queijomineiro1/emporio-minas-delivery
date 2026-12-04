@@ -68,8 +68,12 @@ const Index = () => {
         )}
 
         {/* 4. Cardápio do delivery + painel "Seu Pedido" à direita
-            no desktop (produtos agrupados por categoria) */}
-        <div className="container mx-auto lg:flex lg:items-start lg:gap-8">
+            no desktop (produtos agrupados por categoria). O flex
+            usa o alinhamento padrão (stretch) para o painel ter a
+            altura da coluna do cardápio e o sticky funcionar: com
+            items-start o painel só tinha a própria altura e subia
+            junto com a rolagem. */}
+        <div className="mx-auto w-full max-w-[1200px] lg:flex lg:gap-8">
           <div className="flex-1 min-w-0">
             <ProductGrid
               selectedCategory={selectedCategory}

@@ -115,12 +115,45 @@ export interface StockMovement {
   created_at: string;
 }
 
+// ── Adicionais do produto (ex.: "Quer adicionar um refrigerante?") ──
+// Configurados no cadastro do produto e guardados em
+// products.page_content.addons (sem coluna própria no banco).
+// Sem grupos configurados, o modal do produto não mostra nada.
+export interface ProductAddonItem {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export interface ProductAddonGroup {
+  id: string;
+  title: string;
+  items: ProductAddonItem[];
+}
+
+/** Um adicional escolhido pelo cliente no modal do produto. */
+export interface SelectedAddon {
+  groupId: string;
+  itemId: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
 // ── Cart (client-side, no DB) ──
 export interface CartItem {
   product: Product;
   quantity: number;
   // Observação do cliente para este item no pedido de delivery.
   observation?: string;
+  /** Adicionais escolhidos para esta linha. */
+  addons?: SelectedAddon[];
+  /**
+   * Chave da linha: id do produto, ou id + assinatura dos
+   * adicionais quando há adicionais — o mesmo produto com
+   * adicionais diferentes vira outra linha no carrinho.
+   */
+  key?: string;
 }
 
 export interface Cart {

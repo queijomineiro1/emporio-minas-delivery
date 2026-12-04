@@ -37,7 +37,7 @@ export default function StoreCard() {
 
   return (
     <>
-      <div className="container mx-auto px-4 relative z-20 -mt-6 md:-mt-8">
+      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 relative z-20 -mt-6 md:-mt-8">
         <div className="bg-white rounded-3xl shadow-xl border border-[#EAE2D5] px-4 py-4 sm:px-5 flex items-start gap-3 sm:gap-4">
           <img
             src={logo}

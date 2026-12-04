@@ -47,7 +47,7 @@ const NewArrivalsSection = ({ onAddToCart, onRemoveFromCart }: NewArrivalsSectio
 
   return (
     <section className="py-12 md:py-16 px-4 bg-[#FAF7F2]">
-      <div className="container mx-auto">
+      <div className="mx-auto w-full max-w-[1200px]">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>

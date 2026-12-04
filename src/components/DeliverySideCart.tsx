@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import { deliveryFeeFor, formatBRL } from "@/config/delivery";
+import { lineUnitPrice } from "@/lib/addons";
 
 export default function DeliverySideCart() {
   const { items, subtotal, discount, updateQuantity, removeItem } = useCart();
@@ -66,13 +67,10 @@ export default function DeliverySideCart() {
         ) : (
           <ul className="max-h-[320px] overflow-y-auto px-5 py-2 divide-y divide-[#F0EAE1]">
             {items.map((item) => {
-              const unitPrice =
-                item.product.sale_price != null &&
-                Number(item.product.sale_price) > 0
-                  ? Number(item.product.sale_price)
-                  : item.product.price;
+              const unitPrice = lineUnitPrice(item.product, item.addons);
+              const lineKey = item.key ?? String(item.product.id);
               return (
-                <li key={item.product.id} className="flex gap-3 py-3">
+                <li key={lineKey} className="flex gap-3 py-3">
                   <img
                     src={item.product.image_url}
                     alt=""
@@ -82,6 +80,15 @@ export default function DeliverySideCart() {
                     <p className="text-xs font-semibold text-[#1A1613] leading-snug line-clamp-2">
                       {item.product.name}
                     </p>
+                    {item.addons && item.addons.length > 0 && (
+                      <div className="mt-0.5 space-y-px">
+                        {item.addons.map((a) => (
+                          <p key={a.itemId} className="text-[11px] text-[#786C60]">
+                            + {a.quantity}x {a.name} ({formatBRL(a.price * a.quantity)})
+                          </p>
+                        ))}
+                      </div>
+                    )}
                     <p className="text-[11px] text-[#786C60] mt-0.5">
                       {formatBRL(unitPrice)} cada
                     </p>
@@ -90,7 +97,7 @@ export default function DeliverySideCart() {
                         type="button"
                         aria-label="Diminuir quantidade"
                         onClick={() =>
-                          updateQuantity(item.product.id, item.quantity - 1)
+                          updateQuantity(item.product.id, item.quantity - 1, lineKey)
                         }
                         className="w-6 h-6 rounded-full border border-[#D9CFC0] flex items-center justify-center text-[#1A1613] hover:bg-[#F5EFEB] transition-colors"
                       >
@@ -103,7 +110,7 @@ export default function DeliverySideCart() {
                         type="button"
                         aria-label="Aumentar quantidade"
                         onClick={() =>
-                          updateQuantity(item.product.id, item.quantity + 1)
+                          updateQuantity(item.product.id, item.quantity + 1, lineKey)
                         }
                         className="w-6 h-6 rounded-full border border-[#D9CFC0] flex items-center justify-center text-[#1A1613] hover:bg-[#F5EFEB] transition-colors"
                       >
@@ -118,7 +125,7 @@ export default function DeliverySideCart() {
                     <button
                       type="button"
                       aria-label="Remover item"
-                      onClick={() => removeItem(item.product.id)}
+                      onClick={() => removeItem(item.product.id, lineKey)}
                       className="text-muted-foreground hover:text-[#C91F26] transition-colors"
                     >
                       <Trash2 size={14} />

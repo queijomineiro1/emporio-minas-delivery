@@ -23,7 +23,7 @@ const TESTIMONIALS = [
 const SocialProofSection = () => {
   return (
     <section className="py-14 md:py-20 px-4 bg-[#FAF7F2]">
-      <div className="container mx-auto">
+      <div className="mx-auto w-full max-w-[1200px]">
         {/* Section Header */}
         <div className="mb-10 text-left">
           <div className="flex items-center gap-2 mb-1.5">

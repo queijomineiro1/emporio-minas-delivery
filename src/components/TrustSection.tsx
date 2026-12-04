@@ -27,7 +27,7 @@ const BENEFITS = [
 const TrustSection = () => {
   return (
     <section className="py-9 bg-[#F3EDE4]/80 border-b border-[#EAE2D5]">
-      <div className="container mx-auto px-4">
+      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
           {BENEFITS.map((item, i) => {
             const Icon = item.icon;

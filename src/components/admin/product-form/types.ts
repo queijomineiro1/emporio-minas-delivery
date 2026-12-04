@@ -1,5 +1,6 @@
 import type { PageContent } from "./page-content-types";
 import { defaultPageContent } from "./page-content-types";
+import type { ProductAddonGroup } from "@/types";
 
 export interface MarketplacePlatformData {
   url: string;
@@ -53,6 +54,10 @@ export interface ProductFormData {
   // em page_content.
   is_offer: boolean;
   offer_image_url: string;
+  // Adicionais ("Quer adicionar um refrigerante?"): grupos com
+  // itens e preços, configurados aqui e guardados em page_content.
+  // Sem grupos, o modal do produto não mostra a seção.
+  addons: ProductAddonGroup[];
   is_featured: boolean;
   is_active: boolean;
   is_virtual: boolean;
@@ -124,6 +129,7 @@ export const defaultFormData: ProductFormData = {
   offer_days: "",
   is_offer: false,
   offer_image_url: "",
+  addons: [],
   is_featured: false,
   is_active: true,
   is_virtual: false,

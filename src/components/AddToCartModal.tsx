@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import type { Product } from "@/types";
+import type { Product, SelectedAddon } from "@/types";
 
 interface AddToCartModalProps {
   open: boolean;
@@ -14,9 +14,10 @@ interface AddToCartModalProps {
   onClose?: () => void;
   product: Product | null;
   observation?: string;
+  addons?: SelectedAddon[];
 }
 
-const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: AddToCartModalProps) => {
+const AddToCartModal = ({ open, onOpenChange, onClose, product, observation, addons }: AddToCartModalProps) => {
   const navigate = useNavigate();
 
   if (!product) return null;
@@ -72,6 +73,16 @@ const AddToCartModal = ({ open, onOpenChange, onClose, product, observation }: A
             <p className="text-xs sm:text-sm text-muted-foreground bg-white/60 border border-[#EAE2D5] rounded-xl px-3 py-2">
               Observação: {observation.trim()}
             </p>
+          )}
+
+          {addons && addons.length > 0 && (
+            <div className="text-xs sm:text-sm text-muted-foreground bg-white/60 border border-[#EAE2D5] rounded-xl px-3 py-2 space-y-0.5">
+              {addons.map((a) => (
+                <p key={a.itemId}>
+                  + {a.quantity}x {a.name} — R$ {(a.price * a.quantity).toFixed(2).replace(".", ",")}
+                </p>
+              ))}
+            </div>
           )}
 
           {/* Action buttons */}

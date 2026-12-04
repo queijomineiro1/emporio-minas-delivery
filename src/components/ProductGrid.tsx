@@ -3,12 +3,14 @@
 // própria página (sem navegar para /loja) e modal de produto ao
 // clicar no card ou em ADICIONAR. Sem link para página de produto.
 import { useMemo, useState } from "react";
+import { LayoutGrid, List, Plus } from "lucide-react";
 import ProductCard from "./ProductCard";
 import AddToCartModal from "./AddToCartModal";
 import ProductDetailModal from "./delivery/ProductDetailModal";
 import CategoryIcon from "./CategoryIcon";
 import { useActiveCategories, useProducts } from "@/hooks/useProducts";
-import type { Category, Product } from "@/types";
+import { isProductOnOffer } from "@/lib/offers";
+import type { Category, Product, SelectedAddon } from "@/types";
 
 interface ProductGridProps {
   onAddToCart?: () => void;
@@ -43,6 +45,10 @@ const ProductGrid = ({
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [addedProduct, setAddedProduct] = useState<Product | null>(null);
   const [addedObservation, setAddedObservation] = useState("");
+  const [addedAddons, setAddedAddons] = useState<SelectedAddon[]>([]);
+  // Visualização do cardápio: grade (cartões) ou lista (linha),
+  // no modelo do delivery digital. Só vale nesta sessão.
+  const [view, setView] = useState<"grid" | "list">("grid");
 
   const selectedCategory = selectedCategoryProp ?? internalCategory;
 
@@ -96,9 +102,10 @@ const ProductGrid = ({
     else setInternalCategory(slug);
   };
 
-  const handleAdded = (product: Product, observation: string) => {
+  const handleAdded = (product: Product, observation: string, addons?: SelectedAddon[]) => {
     setAddedProduct(product);
     setAddedObservation(observation);
+    setAddedAddons(addons ?? []);
     onAddToCart?.();
   };
 
@@ -107,23 +114,55 @@ const ProductGrid = ({
   return (
     <section id="cardapio" className="py-12 md:py-16 px-4 bg-transparent scroll-mt-24">
       <div className="container mx-auto">
-        {/* Título do cardápio */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-5 h-1 bg-[#C91F26] rounded-full inline-block" />
-            <h2 className="font-serif-display text-2xl md:text-3xl font-bold text-[#1A1613]">
-              Cardápio
-            </h2>
+        {/* Título do cardápio + alternância grade/lista */}
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="w-5 h-1 bg-[#C91F26] rounded-full inline-block" />
+              <h2 className="font-serif-display text-2xl md:text-3xl font-bold text-[#1A1613]">
+                Cardápio
+              </h2>
+            </div>
+            <p className="font-sans-body text-xs md:text-sm text-[#786C60] pl-7">
+              Escolha uma categoria e toque no produto para montar seu pedido.
+            </p>
           </div>
-          <p className="font-sans-body text-xs md:text-sm text-[#786C60] pl-7">
-            Escolha uma categoria e toque no produto para montar seu pedido.
-          </p>
+          <div
+            className="flex items-center rounded-full border border-[#D9CFC0] bg-white overflow-hidden flex-shrink-0"
+            role="group"
+            aria-label="Modo de visualização do cardápio"
+          >
+            <button
+              type="button"
+              onClick={() => setView("grid")}
+              aria-pressed={view === "grid"}
+              aria-label="Visualização em grade"
+              title="Visualização em grade"
+              className={`w-9 h-9 flex items-center justify-center transition-colors ${
+                view === "grid" ? "bg-[#1A1613] text-white" : "text-[#786C60] hover:bg-[#F5EFEB]"
+              }`}
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              aria-pressed={view === "list"}
+              aria-label="Visualização em lista"
+              title="Visualização em lista"
+              className={`w-9 h-9 flex items-center justify-center transition-colors ${
+                view === "list" ? "bg-[#1A1613] text-white" : "text-[#786C60] hover:bg-[#F5EFEB]"
+              }`}
+            >
+              <List size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Filtro de categorias: bolinhas com ícone e o texto abaixo,
             no modelo do delivery digital (pedido do Cristiano). */}
         <div
-          className="flex gap-3 sm:gap-4 justify-start sm:justify-center overflow-x-auto pb-2 mb-8 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible"
+          className="flex gap-3 sm:gap-4 justify-start overflow-x-auto pb-2 mb-8 -mx-4 px-4 sm:mx-0 sm:px-0"
           role="tablist"
           aria-label="Categorias do cardápio"
         >
@@ -195,19 +234,95 @@ const ProductGrid = ({
             <h3 className="font-serif-display text-xl md:text-2xl font-bold text-[#1A1613] mb-4">
               {group.category.name}
             </h3>
-            {/* 3 colunas no desktop com o painel "Seu Pedido" ao lado;
-                4 no xl, quando sobra largura. */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
-              {group.products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onAdd={() => setDetailProduct(product)}
-                  onRemove={onRemoveFromCart}
-                  onSelect={setDetailProduct}
-                />
-              ))}
-            </div>
+            {view === "grid" ? (
+              /* 3 colunas no desktop com o painel "Seu Pedido" ao lado;
+                 4 no xl, quando sobra largura. */
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
+                {group.products.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onAdd={() => setDetailProduct(product)}
+                    onRemove={onRemoveFromCart}
+                    onSelect={setDetailProduct}
+                  />
+                ))}
+              </div>
+            ) : (
+              /* Lista: foto à esquerda, nome/descrição/preço e botão +
+                 à direita, no modelo do delivery digital. O clique
+                 abre o mesmo modal de detalhe do produto. */
+              <ul className="divide-y divide-[#F0EAE1] bg-white border border-[#EAE2D5] rounded-2xl overflow-hidden shadow-xs">
+                {group.products.map((product) => {
+                  const outOfStock = product.stock <= 0;
+                  const hasSale = product.sale_price != null && Number(product.sale_price) > 0;
+                  return (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        onClick={() => setDetailProduct(product)}
+                        disabled={outOfStock}
+                        className="w-full flex items-center gap-3 sm:gap-4 p-3 sm:p-4 text-left hover:bg-[#FAF7F2] transition-colors disabled:opacity-75"
+                      >
+                        <span className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EAE2D5] flex items-center justify-center p-1 shrink-0">
+                          <img
+                            src={product.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="w-full h-full object-contain"
+                          />
+                          {isProductOnOffer(product) && (
+                            <span className="absolute top-1.5 left-1.5 bg-[#C91F26] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow pointer-events-none">
+                              OFERTA
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-sans-body text-sm sm:text-base font-semibold text-[#1A1613] leading-snug line-clamp-2">
+                            {product.name}
+                          </span>
+                          {product.weight && (
+                            <span className="block text-[11px] sm:text-xs text-[#786C60] mt-0.5">
+                              {product.weight}
+                            </span>
+                          )}
+                          {product.description && product.description !== product.name && (
+                            <span className="hidden sm:block text-xs text-[#786C60] mt-1 leading-relaxed line-clamp-2">
+                              {product.description}
+                            </span>
+                          )}
+                          <span className="flex items-baseline gap-1.5 mt-1.5">
+                            {hasSale && (
+                              <span className="text-xs text-[#786C60] line-through">
+                                R$ {product.price.toFixed(2).replace(".", ",")}
+                              </span>
+                            )}
+                            <span className="text-base sm:text-lg font-bold text-[#1A1613]">
+                              R$ {(hasSale ? Number(product.sale_price) : product.price).toFixed(2).replace(".", ",")}
+                            </span>
+                          </span>
+                          {outOfStock && (
+                            <span className="block text-xs font-semibold text-[#C91F26] mt-1">
+                              Esgotado
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                            outOfStock
+                              ? "bg-muted text-muted-foreground"
+                              : "bg-[#1A1613] text-white hover:bg-[#C98D1B]"
+                          }`}
+                        >
+                          <Plus size={18} />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         ))}
       </div>
@@ -228,6 +343,7 @@ const ProductGrid = ({
         onOpenChange={(o) => !o && setAddedProduct(null)}
         product={addedProduct}
         observation={addedObservation}
+        addons={addedAddons}
       />
     </section>
   );

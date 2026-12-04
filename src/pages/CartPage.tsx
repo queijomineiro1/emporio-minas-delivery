@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import { deliveryFeeFor, deliveryFeeLabel, formatBRL } from "@/config/delivery";
+import { lineUnitPrice } from "@/lib/addons";
+import type { SelectedAddon } from "@/types";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import Header from "@/components/Header";
@@ -15,7 +17,7 @@ const CartPage = () => {
   const navigate = useNavigate();
   const {
     items, cartCount, cartBounce, subtotal, discount,
-    updateQuantity, removeItem, setItemObservation,
+    updateQuantity, removeItem, setItemObservation, setItemAddons,
     appliedCoupon, couponLoading, applyCoupon, removeCoupon,
   } = useCart();
   const { mode, settings } = useDelivery();
@@ -26,15 +28,22 @@ const CartPage = () => {
   // miniatura ou no nome abre o mesmo modal da vitrine.
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const editingCartItem = editingItem
-    ? items.find((i) => i.product.id === editingItem.product.id)
+    ? items.find(
+        (i) =>
+          (i.key ?? String(i.product.id)) ===
+          (editingItem.key ?? String(editingItem.product.id))
+      )
     : undefined;
 
   // Confirmar a edição: ATUALIZA a linha existente (quantidade
-  // absoluta + observação), sem duplicar o item no carrinho.
-  const handleEditConfirm = (quantity: number, observation: string) => {
+  // absoluta + observação + adicionais), sem duplicar o item no
+  // carrinho.
+  const handleEditConfirm = (quantity: number, observation: string, addons: SelectedAddon[]) => {
     if (!editingCartItem) return;
-    updateQuantity(editingCartItem.product.id, quantity);
-    setItemObservation(editingCartItem.product.id, observation);
+    const lineKey = editingCartItem.key ?? String(editingCartItem.product.id);
+    updateQuantity(editingCartItem.product.id, quantity, lineKey);
+    setItemObservation(editingCartItem.product.id, observation, lineKey);
+    setItemAddons(editingCartItem.product.id, addons, lineKey);
     setEditingItem(null);
   };
 
@@ -95,7 +104,7 @@ const CartPage = () => {
       <Header cartCount={cartCount} cartBounce={cartBounce} />
 
       <main className="flex-1 py-8 px-4">
-        <div className="container mx-auto">
+        <div className="mx-auto w-full max-w-[1200px]">
           {/* Title */}
           <div className="mb-6">
             <h1 className="font-serif-display text-3xl md:text-4xl text-foreground mb-1">
@@ -111,7 +120,7 @@ const CartPage = () => {
             <div className="bg-background rounded-2xl p-5 md:p-8 shadow-sm">
               {items.map((item, idx) => (
                 <motion.div
-                  key={item.product.id}
+                  key={item.key ?? item.product.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
@@ -152,6 +161,16 @@ const CartPage = () => {
                       <p className="text-price text-sm mt-1">{formatPrice(item.product.price)}</p>
                     )}
 
+                    {item.addons && item.addons.length > 0 && (
+                      <div className="mt-1 space-y-px">
+                        {item.addons.map((a) => (
+                          <p key={a.itemId} className="text-xs text-muted-foreground">
+                            + {a.quantity}x {a.name} ({formatPrice(a.price * a.quantity)})
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
                     {item.observation && (
                       <p className="text-xs text-muted-foreground mt-1">Obs.: {item.observation}</p>
                     )}
@@ -160,7 +179,7 @@ const CartPage = () => {
                     <div className="flex items-center gap-3 mt-3">
                       <div className="flex items-center border border-border rounded-full px-1 py-0.5 bg-card">
                         <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                          onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.key)}
                           className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
                         >
                           <Minus size={14} />
@@ -169,14 +188,14 @@ const CartPage = () => {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.key)}
                           className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
                         >
                           <Plus size={14} />
                         </button>
                       </div>
                       <button
-                        onClick={() => removeItem(item.product.id)}
+                        onClick={() => removeItem(item.product.id, item.key)}
                         className="p-1.5 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                         aria-label="Remover produto"
                       >
@@ -187,7 +206,7 @@ const CartPage = () => {
                     <input
                       type="text"
                       value={item.observation || ""}
-                      onChange={(e) => setItemObservation(item.product.id, e.target.value)}
+                      onChange={(e) => setItemObservation(item.product.id, e.target.value, item.key)}
                       placeholder="Observação deste item"
                       maxLength={200}
                       aria-label={`Observação de ${item.product.name}`}
@@ -198,11 +217,7 @@ const CartPage = () => {
                   {/* Subtotal */}
                   <div className="text-right flex-shrink-0">
                     <p className="text-price text-base md:text-lg">
-                      {formatPrice(
-                        ((item.product.sale_price != null && Number(item.product.sale_price) > 0)
-                          ? Number(item.product.sale_price)
-                          : item.product.price) * item.quantity
-                      )}
+                      {formatPrice(lineUnitPrice(item.product, item.addons) * item.quantity)}
                     </p>
                   </div>
                 </motion.div>
@@ -341,6 +356,7 @@ const CartPage = () => {
         }}
         initialQuantity={editingCartItem?.quantity}
         initialObservation={editingCartItem?.observation}
+        initialAddons={editingCartItem?.addons}
         onConfirm={handleEditConfirm}
       />
 

@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChevronDown, Sparkles, Loader2, FileText, Image as ImageIcon } from "lucide-react";
+import { ChevronDown, Sparkles, Loader2, FileText, Image as ImageIcon, Plus, Trash2 } from "lucide-react";
+import type { ProductAddonGroup } from "@/types";
 import { useRef, useState } from "react";
 import type { ProductFormData, ValidationErrors } from "./types";
 import { improveProductDescription } from "@/services/aiService";
@@ -47,6 +48,19 @@ export function GeneralTab({ form, onChange, errors }: Props) {
   const { toast } = useToast();
   const offerImageInputRef = useRef<HTMLInputElement>(null);
   const [uploadingOfferImage, setUploadingOfferImage] = useState(false);
+
+  // Adicionais ("Quer adicionar um refrigerante?"): grupos com
+  // itens e preços, guardados em page_content. Sem grupos, o modal
+  // do produto não mostra a seção.
+  const newAddonId = () =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `a${Date.now()}${Math.random().toString(36).slice(2)}`;
+  const addonGroups: ProductAddonGroup[] = form.addons ?? [];
+  const updateAddonGroup = (groupId: string, patch: Partial<ProductAddonGroup>) =>
+    onChange({
+      addons: addonGroups.map((g) => (g.id === groupId ? { ...g, ...patch } : g)),
+    });
 
   // Imagem da oferta: envia para o mesmo bucket de imagens de
   // produto e guarda a URL pública no cadastro.
@@ -423,6 +437,116 @@ export function GeneralTab({ form, onChange, errors }: Props) {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Adicionais — grupos como "Quer adicionar um refrigerante?",
+          com itens e preços. Guardados em page_content, sem coluna
+          própria no banco. Sem grupos, o modal do produto não mostra
+          a seção e nenhum adicional é oferecido. */}
+      <div className="space-y-1.5 pt-2">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Adicionais</h3>
+        <Separator />
+      </div>
+      <div className="space-y-4">
+        <p className="text-xs text-muted-foreground">
+          Crie grupos de adicionais para este produto. Ex.: grupo "Quer
+          adicionar um refrigerante?" com os refrigerantes e preços. O
+          cliente escolhe a quantidade no modal do produto e o valor
+          soma no total.
+        </p>
+        {addonGroups.map((group) => (
+          <div key={group.id} className="rounded-xl border border-border p-3 space-y-3 bg-muted/20">
+            <div className="flex items-center gap-2">
+              <Input
+                value={group.title}
+                onChange={(e) => updateAddonGroup(group.id, { title: e.target.value })}
+                placeholder="Ex.: Quer adicionar um refrigerante?"
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  onChange({ addons: addonGroups.filter((g) => g.id !== group.id) })
+                }
+                aria-label="Remover grupo"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+            {group.items.map((item) => (
+              <div key={item.id} className="flex items-center gap-2">
+                <Input
+                  value={item.name}
+                  onChange={(e) =>
+                    updateAddonGroup(group.id, {
+                      items: group.items.map((it) =>
+                        it.id === item.id ? { ...it, name: e.target.value } : it
+                      ),
+                    })
+                  }
+                  placeholder="Nome do adicional"
+                  className="flex-1"
+                />
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={item.price ? String(item.price) : ""}
+                  onChange={(e) =>
+                    updateAddonGroup(group.id, {
+                      items: group.items.map((it) =>
+                        it.id === item.id
+                          ? { ...it, price: Math.max(0, Number(e.target.value) || 0) }
+                          : it
+                      ),
+                    })
+                  }
+                  placeholder="Preço R$"
+                  className="w-28"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    updateAddonGroup(group.id, {
+                      items: group.items.filter((it) => it.id !== item.id),
+                    })
+                  }
+                  aria-label="Remover item"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                updateAddonGroup(group.id, {
+                  items: [...group.items, { id: newAddonId(), name: "", price: 0 }],
+                })
+              }
+            >
+              <Plus className="h-4 w-4 mr-1" /> Adicionar item
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            onChange({
+              addons: [...addonGroups, { id: newAddonId(), title: "", items: [] }],
+            })
+          }
+        >
+          <Plus className="h-4 w-4 mr-1" /> Adicionar grupo de adicionais
+        </Button>
       </div>
     </div>
   );

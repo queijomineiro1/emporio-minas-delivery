@@ -806,6 +806,15 @@ export default function AdminOrdersPage() {
                         <p className="text-xs text-muted-foreground">
                           {item.quantity}x {item.weight} × {formatBRL(item.unitPrice)}
                         </p>
+                        {item.addons && item.addons.length > 0 && (
+                          <div className="mt-0.5 space-y-px">
+                            {item.addons.map((a, aIdx) => (
+                              <p key={aIdx} className="text-xs text-muted-foreground">
+                                + {a.quantity}x {a.name} ({formatBRL(a.price * a.quantity)})
+                              </p>
+                            ))}
+                          </div>
+                        )}
                         {item.observation && (
                           <p className="text-xs text-muted-foreground">Observação: {item.observation}</p>
                         )}

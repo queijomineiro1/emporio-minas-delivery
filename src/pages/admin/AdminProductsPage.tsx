@@ -75,6 +75,8 @@ function productToFormData(p: any): Partial<ProductFormData> {
     // Oferta (seção PROMOÇÕES): guardados em page_content.
     is_offer: raw.is_offer ?? false,
     offer_image_url: raw.offer_image_url || "",
+    // Adicionais: grupos com itens e preços, guardados em page_content.
+    addons: Array.isArray(raw.addons) ? raw.addons : [],
     low_stock_threshold: raw.low_stock_threshold || "",
     allow_backorder: raw.allow_backorder ?? false,
     sale_unit: raw.sale_unit || "unit",
@@ -433,6 +435,9 @@ export default function AdminProductsPage() {
     // Oferta (seção PROMOÇÕES): guardados em page_content, sem
     // coluna própria no banco.
     is_offer: form.is_offer, offer_image_url: form.offer_image_url,
+    // Adicionais: grupos com itens e preços, guardados em
+    // page_content, sem coluna própria no banco.
+    addons: form.addons,
     low_stock_threshold: form.low_stock_threshold, allow_backorder: form.allow_backorder,
     sale_unit: form.sale_unit, stock_status: form.stock_status,
     shipping_class: form.shipping_class, special_shipping: form.special_shipping,

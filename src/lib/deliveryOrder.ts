@@ -16,6 +16,8 @@ export interface DeliveryOrderItem {
   unitPrice: number;
   totalPrice: number;
   observation?: string;
+  /** Adicionais escolhidos para esta linha (nome, preço, quantidade). */
+  addons?: Array<{ name: string; price: number; quantity: number }>;
 }
 
 export interface DeliveryAddress {
@@ -200,6 +202,11 @@ export function buildDeliveryOrderText(order: DeliveryOrder): string {
     lines.push(
       `${item.quantity}x ${item.name} (${item.weight}) - ${formatBRL(item.totalPrice)}`
     );
+    if (item.addons && item.addons.length > 0) {
+      for (const a of item.addons) {
+        lines.push(`  + ${a.quantity}x ${a.name} - ${formatBRL(a.price * a.quantity)}`);
+      }
+    }
     if (item.observation) lines.push(`  Observação: ${item.observation}`);
   }
   lines.push("");

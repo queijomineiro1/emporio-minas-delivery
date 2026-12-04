@@ -1,18 +1,18 @@
 // Modal de produto do delivery, no padrão do delivery digital:
 // foto, nome, peso/volume, preço (antigo riscado + promocional),
-// campo Observação, quantidade e botão ADICIONAR AO CARRINHO.
-// Não navega para página nenhuma: abrir e fechar volta para a
-// mesma lista. Adicionar usa o carrinho existente (CartContext),
-// com observação por item, sem duplicar lógica de carrinho.
+// adicionais configurados no cadastro ("Quer adicionar um
+// refrigerante?"), campo Observação, quantidade e botão ADICIONAR
+// AO CARRINHO. Não navega para página nenhuma: abrir e fechar
+// volta para a mesma lista. Adicionar usa o carrinho existente
+// (CartContext), com observação e adicionais por item, sem
+// duplicar lógica de carrinho.
 //
-// Correção mobile (30/11/2026): o modal inteiro rolava e o botão
-// de adicionar estourava a tela em ~360-390 px. Agora o modal é
-// uma coluna flex com altura máxima em dvh: só o meio rola, e o
-// rodapé com quantidade + botão fica fixo e inteiro dentro da
-// tela. A foto tem altura fixa contida (sem aspect-square, que
-// empurrava o conteúdo para fora da altura do modal).
+// Altura: coluna flex com altura máxima em dvh — só o meio rola,
+// e o rodapé com quantidade + botão fica fixo e inteiro dentro
+// da tela (desktop e mobile). O X de fechar é só o do Dialog
+// (o componente base já renderiza um); não há X duplicado.
 import { useEffect, useState } from "react";
-import { Minus, Plus, ShoppingCart, X } from "lucide-react";
+import { Minus, Plus, ShoppingCart } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -20,24 +20,28 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
-import type { Product } from "@/types";
+import { addonsTotal, getProductAddonGroups } from "@/lib/addons";
+import type { Product, SelectedAddon } from "@/types";
 
 interface ProductDetailModalProps {
   product: Product | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Chamado depois de adicionar, para a vitrine exibir a confirmação. */
-  onAdded?: (product: Product, observation: string) => void;
+  onAdded?: (product: Product, observation: string, addons?: SelectedAddon[]) => void;
   /** Quantidade inicial ao abrir; padrão 1 (edição no carrinho passa a atual). */
   initialQuantity?: number;
   /** Observação inicial ao abrir; padrão vazia (edição no carrinho passa a atual). */
   initialObservation?: string;
+  /** Adicionais iniciais ao abrir (edição no carrinho passa os atuais). */
+  initialAddons?: SelectedAddon[];
   /**
    * Quando fornecido, confirmar ATUALIZA a linha existente do
-   * carrinho (quantidade + observação) em vez de adicionar um item
-   * novo. Usado pelo carrinho; a vitrine continua usando onAdded.
+   * carrinho (quantidade + observação + adicionais) em vez de
+   * adicionar um item novo. Usado pelo carrinho; a vitrine
+   * continua usando onAdded.
    */
-  onConfirm?: (quantity: number, observation: string) => void;
+  onConfirm?: (quantity: number, observation: string, addons: SelectedAddon[]) => void;
 }
 
 export function formatPrice(value: number): string {
@@ -48,22 +52,24 @@ export function formatPrice(value: number): string {
 // Pages) e da raiz: import.meta.env.BASE_URL já traz a barra final.
 const PLACEHOLDER_IMAGE = `${import.meta.env.BASE_URL}placeholder.svg`;
 
-const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuantity, initialObservation, onConfirm }: ProductDetailModalProps) => {
+const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuantity, initialObservation, initialAddons, onConfirm }: ProductDetailModalProps) => {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [observation, setObservation] = useState("");
+  const [selectedAddons, setSelectedAddons] = useState<SelectedAddon[]>([]);
   const [imageBroken, setImageBroken] = useState(false);
 
-  // Abertura do modal: começa com a quantidade/observação iniciais
-  // (1 e vazia na vitrine; os valores atuais da linha ao editar
-  // no carrinho) e tenta carregar a foto de novo.
+  // Abertura do modal: começa com a quantidade/observação/adicionais
+  // iniciais (1 e vazios na vitrine; os valores atuais da linha ao
+  // editar no carrinho) e tenta carregar a foto de novo.
   useEffect(() => {
     if (product && open) {
       setQuantity(Math.max(1, initialQuantity ?? 1));
       setObservation(initialObservation ?? "");
+      setSelectedAddons((initialAddons ?? []).filter((a) => a.quantity > 0));
       setImageBroken(false);
     }
-  }, [product?.id, open, initialQuantity, initialObservation]);
+  }, [product?.id, open, initialQuantity, initialObservation, initialAddons]);
 
   if (!product) return null;
 
@@ -76,44 +82,54 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
     product.description && product.description !== product.name
       ? product.description
       : null;
+  // Adicionais configurados no cadastro do produto (page_content).
+  // Sem grupos configurados, esta seção não aparece.
+  const addonGroups = getProductAddonGroups(product);
+  const addonsUnitTotal = addonsTotal(selectedAddons);
+  const unitTotal = effectivePrice + addonsUnitTotal;
+
+  const setAddonQuantity = (groupId: string, itemId: string, name: string, price: number, qty: number) => {
+    setSelectedAddons((prev) => {
+      const next = prev.filter((a) => a.itemId !== itemId);
+      if (qty > 0) {
+        next.push({ groupId, itemId, name, price, quantity: Math.min(qty, 10) });
+      }
+      return next;
+    });
+  };
 
   const handleAdd = () => {
     if (outOfStock) return;
     const cleanObservation = observation.trim();
+    const cleanAddons = selectedAddons.filter((a) => a.quantity > 0);
     // Edição no carrinho: quem abriu o modal atualiza a linha
-    // existente (quantidade + observação), sem duplicar o item.
+    // existente (quantidade + observação + adicionais), sem duplicar
+    // o item.
     if (onConfirm) {
-      onConfirm(quantity, cleanObservation);
+      onConfirm(quantity, cleanObservation, cleanAddons);
       onOpenChange(false);
       return;
     }
-    addItem(product, quantity, cleanObservation || undefined);
+    addItem(product, quantity, cleanObservation || undefined, cleanAddons);
     onOpenChange(false);
-    onAdded?.(product, cleanObservation);
+    onAdded?.(product, cleanObservation, cleanAddons);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md p-0 overflow-hidden rounded-2xl border border-[#D9CFC0] bg-[#FAF7F2] shadow-2xl max-h-[92dvh] flex flex-col">
-        {/* Cabeçalho fixo */}
-        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 sm:pt-6 pb-3 flex-shrink-0 min-w-0">
-          <DialogTitle className="text-lg sm:text-xl font-bold text-foreground font-serif-display leading-tight min-w-0 break-words">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-md p-0 overflow-hidden rounded-2xl border border-[#D9CFC0] bg-[#FAF7F2] shadow-2xl max-h-[90dvh] flex flex-col">
+        {/* Cabeçalho fixo. O X de fechar é o do Dialog (canto superior
+            direito); não há um segundo X aqui. */}
+        <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-3 flex-shrink-0 min-w-0">
+          <DialogTitle className="text-lg sm:text-xl font-bold text-foreground font-serif-display leading-tight min-w-0 break-words pr-8">
             {product.name}
           </DialogTitle>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Fechar"
-            className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 transition-colors flex-shrink-0"
-          >
-            <X size={20} />
-          </button>
         </div>
 
-        {/* Meio rolável: foto, peso, descrição, preço e observação */}
+        {/* Meio rolável: foto, peso, descrição, preço, adicionais e observação */}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 sm:px-6 pb-4 space-y-4">
           {/* Foto: altura fixa e contida, nunca empurra o modal */}
-          <div className="w-full h-44 sm:h-60 overflow-hidden rounded-xl bg-white border border-[#EAE2D5] flex items-center justify-center p-2">
+          <div className="w-full h-44 sm:h-52 overflow-hidden rounded-xl bg-white border border-[#EAE2D5] flex items-center justify-center p-2">
             <img
               src={imageBroken ? PLACEHOLDER_IMAGE : product.image_url}
               alt={product.name}
@@ -145,23 +161,80 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
           {outOfStock ? (
             <p className="text-sm font-semibold text-[#C91F26]">Produto esgotado no momento.</p>
           ) : (
-            <div>
-              <label
-                htmlFor="delivery-product-observation"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#786C60] mb-1.5"
-              >
-                Observação
-              </label>
-              <textarea
-                id="delivery-product-observation"
-                value={observation}
-                onChange={(e) => setObservation(e.target.value)}
-                rows={2}
-                maxLength={200}
-                placeholder="Ex.: tirar a embalagem, ponto da carne, deixar na portaria…"
-                className="w-full max-w-full rounded-xl border border-[#D9CFC0] bg-white px-3 py-2 text-sm text-[#1A1613] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#C98D1B] resize-none"
-              />
-            </div>
+            <>
+              {/* Adicionais configurados no cadastro do produto.
+                  Sem grupos, esta seção não aparece. */}
+              {addonGroups.length > 0 && (
+                <div className="space-y-4">
+                  {addonGroups.map((group) => (
+                    <div key={group.id}>
+                      <p className="block text-xs font-semibold uppercase tracking-wider text-[#786C60] mb-1.5">
+                        {group.title}
+                      </p>
+                      <div className="rounded-xl border border-[#D9CFC0] bg-white divide-y divide-[#F0EAE1] overflow-hidden">
+                        {group.items.map((item) => {
+                          const selected = selectedAddons.find((a) => a.itemId === item.id);
+                          const qty = selected?.quantity ?? 0;
+                          return (
+                            <div key={item.id} className="flex items-center gap-2 px-3 py-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-[#1A1613] leading-snug break-words">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-[#786C60]">
+                                  + {formatPrice(item.price)}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <button
+                                  type="button"
+                                  aria-label={`Diminuir ${item.name}`}
+                                  onClick={() => setAddonQuantity(group.id, item.id, item.name, item.price, qty - 1)}
+                                  disabled={qty <= 0}
+                                  className="w-8 h-8 rounded-full border border-[#D9CFC0] flex items-center justify-center text-[#1A1613] hover:bg-[#F5EFEB] disabled:opacity-40 transition-colors"
+                                >
+                                  <Minus size={14} />
+                                </button>
+                                <span className="w-6 text-center text-sm font-bold text-[#1A1613]" aria-live="polite">
+                                  {qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Aumentar ${item.name}`}
+                                  onClick={() => setAddonQuantity(group.id, item.id, item.name, item.price, qty + 1)}
+                                  disabled={qty >= 10}
+                                  className="w-8 h-8 rounded-full border border-[#D9CFC0] flex items-center justify-center text-[#1A1613] hover:bg-[#F5EFEB] disabled:opacity-40 transition-colors"
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="delivery-product-observation"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#786C60] mb-1.5"
+                >
+                  Observação
+                </label>
+                <textarea
+                  id="delivery-product-observation"
+                  value={observation}
+                  onChange={(e) => setObservation(e.target.value)}
+                  rows={2}
+                  maxLength={200}
+                  placeholder="Ex.: tirar a embalagem, ponto da carne, deixar na portaria…"
+                  className="w-full max-w-full rounded-xl border border-[#D9CFC0] bg-white px-3 py-2 text-sm text-[#1A1613] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#C98D1B] resize-none"
+                />
+              </div>
+            </>
           )}
         </div>
 
@@ -195,11 +268,11 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
 
               <Button
                 onClick={handleAdd}
-                className="w-full sm:flex-1 sm:w-auto h-auto min-h-12 py-2.5 rounded-full bg-[#1A1613] hover:bg-[#C98D1B] text-white text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 text-center leading-snug"
+                className="w-full sm:flex-1 sm:w-auto min-w-0 h-auto min-h-12 py-2.5 px-4 rounded-full bg-[#1A1613] hover:bg-[#C98D1B] text-white text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 text-center leading-snug whitespace-normal"
               >
                 <ShoppingCart size={16} className="flex-shrink-0" />
                 <span className="min-w-0 break-words">
-                  {isEditing ? "Atualizar carrinho" : "Adicionar ao carrinho"} · {formatPrice(effectivePrice * quantity)}
+                  {isEditing ? "Atualizar carrinho" : "Adicionar ao carrinho"} · {formatPrice(unitTotal * quantity)}
                 </span>
               </Button>
             </div>

@@ -23,7 +23,7 @@ const Header = ({ cartCount, cartBounce }: HeaderProps) => {
   return (
     <>
       <header className="sticky top-0 z-50 bg-[#0c0c0c] border-b border-white/10 text-white shadow-md">
-        <div className="container mx-auto flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 py-2 sm:py-2.5 px-3 sm:px-4 lg:px-6">
+        <div className="mx-auto w-full max-w-[1200px] flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 py-2 sm:py-2.5 px-4 sm:px-6 lg:px-8">
           {/* Logo Oficial */}
           <Link
             to="/"
@@ -73,7 +73,7 @@ const Header = ({ cartCount, cartBounce }: HeaderProps) => {
 
       {/* Barra do delivery: modo Entrega ou Retirada, sempre visível */}
       <div className="bg-[#FAF7F2] border-b border-[#EAE2D5]">
-        <div className="container mx-auto flex items-center justify-between gap-3 px-3 sm:px-4 lg:px-6 py-2">
+        <div className="mx-auto w-full max-w-[1200px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 py-2">
           <span className="text-xs sm:text-sm font-semibold text-[#1A1613]">
             Empório Minas Delivery
           </span>

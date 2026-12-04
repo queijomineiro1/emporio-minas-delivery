@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import type { Product, CartItem } from "@/types";
+import type { Product, CartItem, SelectedAddon } from "@/types";
+import { cartLineKey, lineUnitPrice } from "@/lib/addons";
 
 interface AppliedCoupon {
   id: number;
@@ -20,10 +21,12 @@ interface CartContextValue {
   total: number;
   appliedCoupon: AppliedCoupon | null;
   couponLoading: boolean;
-  addItem: (product: Product, quantity?: number, observation?: string) => void;
-  removeItem: (productId: number) => void;
-  updateQuantity: (productId: number, quantity: number) => void;
-  setItemObservation: (productId: number, observation: string) => void;
+  addItem: (product: Product, quantity?: number, observation?: string, addons?: SelectedAddon[]) => void;
+  removeItem: (productId: number, lineKey?: string) => void;
+  updateQuantity: (productId: number, quantity: number, lineKey?: string) => void;
+  setItemObservation: (productId: number, observation: string, lineKey?: string) => void;
+  /** Troca os adicionais de uma linha (edição no modal do produto). */
+  setItemAddons: (productId: number, addons: SelectedAddon[], lineKey?: string) => void;
   clearCart: () => void;
   triggerBounce: () => void;
   applyCoupon: (code: string) => Promise<string | null>;
@@ -112,10 +115,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setCartBounce(false), 500);
   }, []);
 
-  const addItem = useCallback((product: Product, quantity = 1, observation?: string) => {
+  const addItem = useCallback((product: Product, quantity = 1, observation?: string, addons?: SelectedAddon[]) => {
     const cleanObservation = observation?.trim() || undefined;
+    // Adicionais: só entram linhas com quantidade maior que zero.
+    const cleanAddons = (addons ?? []).filter((a) => a.quantity > 0);
+    const key = cartLineKey(product.id, cleanAddons);
     setItems((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
+      // A linha é o produto + os adicionais escolhidos: o mesmo
+      // produto com adicionais diferentes vira outra linha.
+      const existing = prev.find((i) => (i.key ?? String(i.product.id)) === key);
       const currentQty = existing ? existing.quantity : 0;
       const newQty = currentQty + quantity;
 
@@ -137,46 +145,65 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const clampedQty = product.stock;
         if (existing) {
           return prev.map((i) =>
-            i.product.id === product.id
+            (i.key ?? String(i.product.id)) === key
               ? { ...i, quantity: clampedQty, observation: cleanObservation ?? i.observation }
               : i
           );
         }
-        return [...prev, { product, quantity: allowed, observation: cleanObservation }];
+        return [...prev, { product, quantity: allowed, observation: cleanObservation, addons: cleanAddons, key }];
       }
 
       if (existing) {
         return prev.map((i) =>
-          i.product.id === product.id
+          (i.key ?? String(i.product.id)) === key
             ? { ...i, quantity: newQty, observation: cleanObservation ?? i.observation }
             : i
         );
       }
-      return [...prev, { product, quantity, observation: cleanObservation }];
+      return [...prev, { product, quantity, observation: cleanObservation, addons: cleanAddons, key }];
     });
     triggerBounce();
   }, [triggerBounce, toast]);
 
-  const setItemObservation = useCallback((productId: number, observation: string) => {
+  // Localiza a linha: pela chave (produto + adicionais) quando há
+  // uma; sem chave, pela primeira linha do produto (carrinhos
+  // antigos salvos sem chave continuam funcionando).
+  const matchLine = (item: CartItem, productId: number, lineKey?: string) =>
+    lineKey
+      ? (item.key ?? String(item.product.id)) === lineKey
+      : item.product.id === productId;
+
+  const setItemObservation = useCallback((productId: number, observation: string, lineKey?: string) => {
     const cleanObservation = observation.trim() || undefined;
     setItems((prev) =>
       prev.map((i) =>
-        i.product.id === productId ? { ...i, observation: cleanObservation } : i
+        matchLine(i, productId, lineKey) ? { ...i, observation: cleanObservation } : i
       )
     );
   }, []);
 
-  const removeItem = useCallback((productId: number) => {
-    setItems((prev) => prev.filter((i) => i.product.id !== productId));
+  const setItemAddons = useCallback((productId: number, addons: SelectedAddon[], lineKey?: string) => {
+    const cleanAddons = addons.filter((a) => a.quantity > 0);
+    setItems((prev) =>
+      prev.map((i) =>
+        matchLine(i, productId, lineKey)
+          ? { ...i, addons: cleanAddons, key: cartLineKey(productId, cleanAddons) }
+          : i
+      )
+    );
   }, []);
 
-  const updateQuantity = useCallback((productId: number, quantity: number) => {
+  const removeItem = useCallback((productId: number, lineKey?: string) => {
+    setItems((prev) => prev.filter((i) => !matchLine(i, productId, lineKey)));
+  }, []);
+
+  const updateQuantity = useCallback((productId: number, quantity: number, lineKey?: string) => {
     if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.product.id !== productId));
+      setItems((prev) => prev.filter((i) => !matchLine(i, productId, lineKey)));
       return;
     }
     setItems((prev) => {
-      const item = prev.find((i) => i.product.id === productId);
+      const item = prev.find((i) => matchLine(i, productId, lineKey));
       if (item && quantity > item.product.stock) {
         toast({
           title: "Estoque insuficiente",
@@ -184,11 +211,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           variant: "destructive",
         });
         return prev.map((i) =>
-          i.product.id === productId ? { ...i, quantity: item.product.stock } : i
+          matchLine(i, productId, lineKey) ? { ...i, quantity: item.product.stock } : i
         );
       }
       return prev.map((i) =>
-        i.product.id === productId ? { ...i, quantity } : i
+        matchLine(i, productId, lineKey) ? { ...i, quantity } : i
       );
     });
   }, [toast]);
@@ -228,12 +255,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
 
       // Validate min purchase
-      const sub = items.reduce((sum, i) => {
-        const ep = (i.product.sale_price != null && Number(i.product.sale_price) > 0)
-          ? Number(i.product.sale_price)
-          : i.product.price;
-        return sum + ep * i.quantity;
-      }, 0);
+      const sub = items.reduce((sum, i) => sum + lineUnitPrice(i.product, i.addons) * i.quantity, 0);
       if (sub < Number(data.min_purchase)) {
         setCouponLoading(false);
         return `Compra mínima de R$ ${Number(data.min_purchase).toFixed(2).replace(".", ",")} para este cupom.`;
@@ -259,12 +281,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const cartCount = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
-  const subtotal = useMemo(() => items.reduce((sum, i) => {
-    const effectivePrice = (i.product.sale_price != null && Number(i.product.sale_price) > 0)
-      ? Number(i.product.sale_price)
-      : i.product.price;
-    return sum + effectivePrice * i.quantity;
-  }, 0), [items]);
+  // Subtotal já inclui os adicionais escolhidos em cada linha.
+  const subtotal = useMemo(() => items.reduce((sum, i) => sum + lineUnitPrice(i.product, i.addons) * i.quantity, 0), [items]);
   // Frete real e cotado por CEP na etapa de Checkout (evita divergencia de frete simulado fixo)
   const deliveryFee = 0;
 
@@ -282,7 +300,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items, cartCount, cartBounce, subtotal, deliveryFee, discount, total,
       appliedCoupon, couponLoading,
-      addItem, removeItem, updateQuantity, setItemObservation, clearCart, triggerBounce,
+      addItem, removeItem, updateQuantity, setItemObservation, setItemAddons, clearCart, triggerBounce,
       applyCoupon, removeCoupon,
     }),
     [items, cartCount, cartBounce, subtotal, deliveryFee, discount, total, appliedCoupon, couponLoading, addItem, removeItem, updateQuantity, setItemObservation, clearCart, triggerBounce, applyCoupon, removeCoupon]

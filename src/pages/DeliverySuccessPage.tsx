@@ -105,6 +105,11 @@ const DeliverySuccessPage = () => {
                   <div key={item.productId} className="flex justify-between gap-3">
                     <span className="text-[#1A1613]">
                       {item.quantity}x {item.name} ({item.weight})
+                      {item.addons && item.addons.length > 0 && (
+                        <span className="block text-xs text-[#786C60]">
+                          {item.addons.map((a) => `+ ${a.quantity}x ${a.name}`).join(" · ")}
+                        </span>
+                      )}
                       {item.observation && (
                         <span className="block text-xs text-[#786C60]">Obs.: {item.observation}</span>
                       )}

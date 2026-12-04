@@ -25,6 +25,7 @@ import {
   type DeliveryOrder,
   type DeliveryPaymentMethod,
 } from "@/lib/deliveryOrder";
+import { lineUnitPrice } from "@/lib/addons";
 
 const STATES = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
@@ -147,10 +148,7 @@ const DeliveryCheckoutPage = () => {
       code,
       status: "Aceito",
       items: items.map((item) => {
-        const unitPrice =
-          item.product.sale_price != null && Number(item.product.sale_price) > 0
-            ? Number(item.product.sale_price)
-            : item.product.price;
+        const unitPrice = lineUnitPrice(item.product, item.addons);
         return {
           productId: item.product.id,
           name: item.product.name,
@@ -159,6 +157,11 @@ const DeliveryCheckoutPage = () => {
           unitPrice,
           totalPrice: unitPrice * item.quantity,
           observation: item.observation,
+          addons: (item.addons ?? []).map((a) => ({
+            name: a.name,
+            price: a.price,
+            quantity: a.quantity,
+          })),
         };
       }),
       customerName: name.trim(),
@@ -190,7 +193,7 @@ const DeliveryCheckoutPage = () => {
       <Header cartCount={cartCount} cartBounce={cartBounce} />
 
       <main className="flex-1 py-8 px-4">
-        <div className="container mx-auto">
+        <div className="mx-auto w-full max-w-[1200px]">
           <Link
             to="/carrinho"
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6"
@@ -207,7 +210,7 @@ const DeliveryCheckoutPage = () => {
             só para este pedido.
           </p>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
             <div className="space-y-6">
               {/* Modo de entrega */}
               <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm">
@@ -458,12 +461,10 @@ const DeliveryCheckoutPage = () => {
                 <h2 className="font-serif-display text-lg text-foreground mb-4">Resumo do pedido</h2>
                 <div className="space-y-4 mb-5">
                   {items.map((item) => {
-                    const unitPrice =
-                      item.product.sale_price != null && Number(item.product.sale_price) > 0
-                        ? Number(item.product.sale_price)
-                        : item.product.price;
+                    const unitPrice = lineUnitPrice(item.product, item.addons);
+                    const lineKey = item.key ?? String(item.product.id);
                     return (
-                      <div key={item.product.id} className="flex gap-3">
+                      <div key={lineKey} className="flex gap-3">
                         <img
                           src={item.product.image_url}
                           alt={item.product.name}
@@ -474,13 +475,22 @@ const DeliveryCheckoutPage = () => {
                             {item.product.name}
                           </p>
                           <p className="text-xs text-muted-foreground">{item.product.weight}</p>
+                          {item.addons && item.addons.length > 0 && (
+                            <div className="mt-0.5 space-y-px">
+                              {item.addons.map((a) => (
+                                <p key={a.itemId} className="text-xs text-muted-foreground">
+                                  + {a.quantity}x {a.name} ({formatBRL(a.price * a.quantity)})
+                                </p>
+                              ))}
+                            </div>
+                          )}
                           {item.observation && (
                             <p className="text-xs text-muted-foreground">Obs.: {item.observation}</p>
                           )}
                           <div className="mt-1 flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                              onClick={() => updateQuantity(item.product.id, item.quantity - 1, lineKey)}
                               className="h-6 w-6 rounded-full border border-border text-sm"
                               aria-label="Diminuir quantidade"
                             >
@@ -489,7 +499,7 @@ const DeliveryCheckoutPage = () => {
                             <span className="text-sm font-semibold">{item.quantity}</span>
                             <button
                               type="button"
-                              onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                              onClick={() => updateQuantity(item.product.id, item.quantity + 1, lineKey)}
                               className="h-6 w-6 rounded-full border border-border text-sm"
                               aria-label="Aumentar quantidade"
                             >
@@ -497,7 +507,7 @@ const DeliveryCheckoutPage = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => removeItem(item.product.id)}
+                              onClick={() => removeItem(item.product.id, lineKey)}
                               className="text-xs text-destructive hover:underline"
                             >
                               Remover

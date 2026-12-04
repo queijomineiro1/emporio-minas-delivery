@@ -5,7 +5,7 @@ import logo from "@/assets/logo-emporio-oficial.png";
 const Footer = () => {
   return (
     <footer className="bg-[#0c0c0c] text-white pt-16 pb-8 border-t border-white/10">
-      <div className="container mx-auto px-4 lg:px-6">
+      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
           {/* Col 1 — Brand */}
           <div className="lg:col-span-1">
