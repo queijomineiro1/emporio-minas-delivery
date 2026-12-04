@@ -314,8 +314,11 @@ const CartPage = () => {
               </div>
               {mode === "entrega" && (
                 <p className="text-xs text-muted-foreground -mt-1">
-                  Taxa promocional (lote). A entrega imediata pode ser
-                  escolhida no checkout.
+                  Taxa promocional (lote)
+                  {settings.freeDeliveryEnabled && (
+                    <> — grátis em pedidos acima de {formatBRL(settings.freeDeliveryThreshold)}</>
+                  )}
+                  . A entrega imediata pode ser escolhida no checkout.
                 </p>
               )}
               {discount > 0 && (
@@ -330,7 +333,7 @@ const CartPage = () => {
               </div>
             </div>
 
-            {subtotal > 0 && subtotal < settings.freeDeliveryThreshold && mode === "entrega" && (
+            {subtotal > 0 && settings.freeDeliveryEnabled && subtotal < settings.freeDeliveryThreshold && mode === "entrega" && (
               <p className="text-xs text-accent mt-3 font-sans-body">
                 Faltam {formatPrice(settings.freeDeliveryThreshold - subtotal)} para frete grátis!
               </p>

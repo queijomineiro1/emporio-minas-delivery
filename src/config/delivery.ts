@@ -1002,8 +1002,9 @@ export function formatBRL(value: number): string {
 
 /**
  * Taxa de entrega. Retirada nunca tem taxa. Entrega programada
- * (lote): taxa promocional, grátis acima do limite. Entrega
- * imediata: taxa cheia, sempre cobrada (sem frete grátis).
+ * (lote): taxa promocional, grátis acima do limite quando o frete
+ * grátis está ativado nas Definições. Entrega imediata: taxa
+ * cheia, sempre cobrada (sem frete grátis).
  */
 export function deliveryFeeFor(
   subtotal: number,
@@ -1013,7 +1014,7 @@ export function deliveryFeeFor(
 ): number {
   if (mode === "retirada") return 0;
   if (deliveryType === "imediata") return settings.expressDeliveryFee;
-  if (subtotal >= settings.freeDeliveryThreshold) return 0;
+  if (settings.freeDeliveryEnabled && subtotal >= settings.freeDeliveryThreshold) return 0;
   return settings.deliveryFee;
 }
 
@@ -1026,7 +1027,7 @@ export function deliveryFeeLabel(
 ): string {
   if (mode === "retirada") return "Retirada no local";
   if (deliveryType === "imediata") return formatBRL(settings.expressDeliveryFee);
-  if (subtotal >= settings.freeDeliveryThreshold) return "Grátis";
+  if (settings.freeDeliveryEnabled && subtotal >= settings.freeDeliveryThreshold) return "Grátis";
   if (!settings.deliveryFeeConfirmed) return "A confirmar";
   return formatBRL(settings.deliveryFee);
 }

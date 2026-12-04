@@ -339,6 +339,14 @@ const DeliveryCheckoutPage = () => {
                               </span>
                             </span>
                             <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                            {/* Frete grátis da programada: a condição
+                                aparece junto à opção, para o cliente
+                                saber antes de escolher. */}
+                            {option.id === "programada" && settings.freeDeliveryEnabled && (
+                              <span className="block text-xs font-medium text-[#2E7D32] mt-0.5">
+                                Grátis em pedidos acima de {formatBRL(settings.freeDeliveryThreshold)}
+                              </span>
+                            )}
                             <span className="block text-xs font-medium text-[#2E7D32] mt-0.5">
                               {deliveryEstimateLabel(settings, option.id, new Date(), schedule)}
                             </span>

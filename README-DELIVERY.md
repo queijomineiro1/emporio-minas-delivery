@@ -338,7 +338,11 @@ Pedido da proprietária Nilo (áudios de 01/12/2026, transcritos em
   de **R$ 15,00, PROVISÓRIA**, sempre cobrada, sem frete grátis).
   O cliente escolhe no checkout; a escolha (`deliveryType`) fica
   no pedido e aparece no resumo, na tela de sucesso, no painel e
-  no WhatsApp. Padrão: programada.
+  no WhatsApp. Padrão: programada. A condição do frete grátis
+  ("Grátis em pedidos acima de R$ 150") aparece junto à opção
+  "Entrega programada" no checkout e no resumo do carrinho; o
+  interruptor "Frete grátis" das Definições liga/desliga a regra
+  no cálculo (antes o cálculo ignorava o interruptor).
 - **Corte do lote (12h).** Pedidos feitos até as 12h entram no lote
   do dia e são entregues à tarde; depois das 12h, só na manhã
   seguinte — salvo com taxa cheia. O motoboy recolhe tudo de manhã
