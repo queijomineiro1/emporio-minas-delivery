@@ -1,6 +1,13 @@
+// Página do carrinho do delivery, no formato do delivery digital:
+// título "CARRINHO DE COMPRAS", cada item num card (foto, nome,
+// quantidade xN, "Ver detalhes" que abre o modal do produto, Valor
+// Total, controle −/+ e X para remover), card "Cupom de Desconto" e
+// barra fixa embaixo com "Finalizar Pedido — Selecione pagamento e
+// entrega" + total, levando ao checkout. O resumo (taxa, desconto,
+// pedido mínimo) fica num card compacto acima da barra.
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Minus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
+import { Plus, Minus, X, ShoppingBag, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
@@ -25,7 +32,8 @@ const CartPage = () => {
   const [couponError, setCouponError] = useState<string | null>(null);
   // Item em edição no modal do delivery (foto, observação,
   // quantidade). Sem navegação para página de produto: clicar na
-  // miniatura ou no nome abre o mesmo modal da vitrine.
+  // miniatura, no nome ou em "Ver detalhes" abre o mesmo modal da
+  // vitrine.
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const editingCartItem = editingItem
     ? items.find(
@@ -103,248 +111,254 @@ const CartPage = () => {
     <div className="min-h-screen flex flex-col">
       <Header cartCount={cartCount} cartBounce={cartBounce} />
 
-      <main className="flex-1 py-8 px-4">
-        <div className="mx-auto w-full max-w-[1200px]">
-          {/* Title */}
+      {/* pb para o conteúdo não ficar escondido atrás da barra fixa */}
+      <main className="flex-1 py-8 px-4 pb-32">
+        <div className="mx-auto w-full max-w-3xl">
+          {/* Título */}
           <div className="mb-6">
-            <h1 className="font-serif-display text-3xl md:text-4xl text-foreground mb-1">
-              Seu Carrinho
+            <h1 className="font-serif-display text-3xl md:text-4xl font-bold uppercase tracking-wide text-foreground mb-1">
+              Carrinho de Compras
             </h1>
             <p className="font-sans-body text-sm text-muted-foreground">
-              Revise seus sabores antes de finalizar.
+              Revise seus itens antes de finalizar.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
-            {/* ─── Items list ─── */}
-            <div className="bg-background rounded-2xl p-5 md:p-8 shadow-sm">
-              {items.map((item, idx) => (
-                <motion.div
-                  key={item.key ?? item.product.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                  className={`flex gap-4 py-5 ${idx > 0 ? "border-t border-border" : ""}`}
+          {/* ─── Itens: um card por linha ─── */}
+          <div className="space-y-3">
+            {items.map((item, idx) => (
+              <motion.div
+                key={item.key ?? item.product.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                className="bg-background rounded-2xl p-4 shadow-sm flex gap-4"
+              >
+                {/* Foto: abre o modal de edição do item */}
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(item)}
+                  aria-label={`Ver detalhes de ${item.product.name}`}
+                  className="flex-shrink-0 cursor-pointer"
                 >
-                  {/* Thumbnail: abre o modal de edição do item */}
-                  <button
-                    type="button"
-                    onClick={() => setEditingItem(item)}
-                    aria-label={`Editar ${item.product.name}`}
-                    className="flex-shrink-0 cursor-pointer"
-                  >
-                    <img
-                      src={item.product.image_url}
-                      alt={item.product.name}
-                      className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover"
-                    />
-                  </button>
+                  <img
+                    src={item.product.image_url}
+                    alt={item.product.name}
+                    className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover"
+                  />
+                </button>
 
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingItem(item)}
-                      className="block w-full text-left hover:text-secondary transition-colors cursor-pointer"
+                      className="block text-left hover:text-secondary transition-colors cursor-pointer min-w-0"
                     >
-                      <h3 className="font-semibold text-foreground text-sm md:text-base truncate">
+                      <h3 className="font-semibold text-foreground text-sm md:text-base leading-snug">
                         {item.product.name}
                       </h3>
                     </button>
-                    <p className="text-xs text-muted-foreground mt-0.5">{item.product.weight}</p>
-                    {item.product.sale_price != null && Number(item.product.sale_price) > 0 ? (
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-muted-foreground line-through">{formatPrice(item.product.price)}</span>
-                        <span className="text-price text-sm font-bold">{formatPrice(Number(item.product.sale_price))}</span>
-                      </div>
-                    ) : (
-                      <p className="text-price text-sm mt-1">{formatPrice(item.product.price)}</p>
-                    )}
-
-                    {item.addons && item.addons.length > 0 && (
-                      <div className="mt-1 space-y-px">
-                        {item.addons.map((a) => (
-                          <p key={a.itemId} className="text-xs text-muted-foreground">
-                            + {a.quantity}x {a.name} ({formatPrice(a.price * a.quantity)})
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    {item.observation && (
-                      <p className="text-xs text-muted-foreground mt-1">Obs.: {item.observation}</p>
-                    )}
-
-                    {/* Quantity */}
-                    <div className="flex items-center gap-3 mt-3">
-                      <div className="flex items-center border border-border rounded-full px-1 py-0.5 bg-card">
-                        <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.key)}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <span className="text-foreground font-semibold text-sm min-w-[24px] text-center select-none">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.key)}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => removeItem(item.product.id, item.key)}
-                        className="p-1.5 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
-                        aria-label="Remover produto"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-
-                    <input
-                      type="text"
-                      value={item.observation || ""}
-                      onChange={(e) => setItemObservation(item.product.id, e.target.value, item.key)}
-                      placeholder="Observação deste item"
-                      maxLength={200}
-                      aria-label={`Observação de ${item.product.name}`}
-                      className="mt-2 w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary"
-                    />
-                  </div>
-
-                  {/* Subtotal */}
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-price text-base md:text-lg">
-                      {formatPrice(lineUnitPrice(item.product, item.addons) * item.quantity)}
-                    </p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* ─── Summary ─── */}
-            <div className="lg:sticky lg:top-24 h-fit">
-              <div className="bg-background rounded-2xl p-6 md:p-8 shadow-sm">
-                <h2 className="font-serif-display text-lg text-foreground mb-2">Resumo do Pedido</h2>
-                <p className="text-xs text-muted-foreground mb-5 font-sans-body">
-                  {cartCount} {cartCount === 1 ? "item" : "itens"} no carrinho
-                </p>
-
-                <div className="mb-5">
-                  <DeliveryModeToggle variant="full" />
-                </div>
-
-                <div className="space-y-3 font-sans-body text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span className="text-foreground">{formatPrice(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-muted-foreground">Taxa de entrega</span>
-                    <span className="text-foreground text-right">
-                      {deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
-                        <span className="text-accent font-medium">Grátis</span>
-                      ) : deliveryFeeLabel(subtotal, mode, settings) === "A confirmar" ? (
-                        <span className="text-muted-foreground text-xs italic">A confirmar</span>
-                      ) : (
-                        formatPrice(deliveryFee)
-                      )}
-                    </span>
-                  </div>
-                  {discount > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Desconto</span>
-                      <span className="text-accent font-medium">-{formatPrice(discount)}</span>
-                    </div>
-                  )}
-                  <div className="border-t border-border pt-3 flex justify-between">
-                    <span className="font-semibold text-foreground text-base">Total</span>
-                    <span className="text-price text-xl">{formatPrice(deliveryTotal)}</span>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value)}
-                      placeholder="Cupom de desconto"
-                      disabled={couponLoading}
-                      className="min-w-0 flex-1 rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary"
-                    />
+                    {/* X para remover */}
                     <button
                       type="button"
-                      onClick={handleApplyCoupon}
-                      disabled={couponLoading || !couponInput.trim()}
-                      className="shrink-0 rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+                      onClick={() => removeItem(item.product.id, item.key)}
+                      className="p-1.5 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors flex-shrink-0"
+                      aria-label={`Remover ${item.product.name} do carrinho`}
                     >
-                      Aplicar
+                      <X size={18} />
                     </button>
                   </div>
-                  {couponError && <p className="text-xs text-destructive">{couponError}</p>}
-                  {appliedCoupon && (
-                    <p className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Cupom {appliedCoupon.code} aplicado</span>
+
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    x{item.quantity}
+                    {item.product.weight ? ` · ${item.product.weight}` : ""}
+                  </p>
+
+                  {item.product.sale_price != null && Number(item.product.sale_price) > 0 ? (
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs text-muted-foreground line-through">{formatPrice(item.product.price)}</span>
+                      <span className="text-price text-sm font-bold">{formatPrice(Number(item.product.sale_price))}</span>
+                    </div>
+                  ) : (
+                    <p className="text-price text-sm mt-1">{formatPrice(item.product.price)}</p>
+                  )}
+
+                  {item.addons && item.addons.length > 0 && (
+                    <div className="mt-1 space-y-px">
+                      {item.addons.map((a) => (
+                        <p key={a.itemId} className="text-xs text-muted-foreground">
+                          + {a.quantity}x {a.name} ({formatPrice(a.price * a.quantity)})
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {item.observation && (
+                    <p className="text-xs text-muted-foreground mt-1">Obs.: {item.observation}</p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setEditingItem(item)}
+                    className="text-xs font-semibold text-[#C98D1B] hover:underline mt-1.5"
+                  >
+                    Ver detalhes
+                  </button>
+
+                  {/* Quantidade −/+ */}
+                  <div className="flex items-center gap-3 mt-2.5">
+                    <div className="flex items-center border border-border rounded-full px-1 py-0.5 bg-card">
                       <button
                         type="button"
-                        onClick={removeCoupon}
-                        className="text-destructive hover:underline"
+                        onClick={() => updateQuantity(item.product.id, item.quantity - 1, item.key)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
+                        aria-label="Diminuir quantidade"
                       >
-                        Remover
+                        <Minus size={14} />
                       </button>
-                    </p>
-                  )}
+                      <span className="text-foreground font-semibold text-sm min-w-[24px] text-center select-none">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(item.product.id, item.quantity + 1, item.key)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors"
+                        aria-label="Aumentar quantidade"
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
-                {subtotal > 0 && subtotal < settings.freeDeliveryThreshold && mode === "entrega" && (
-                  <p className="text-xs text-accent mt-3 font-sans-body">
-                    Faltam {formatPrice(settings.freeDeliveryThreshold - subtotal)} para frete grátis!
+                {/* Valor Total da linha */}
+                <div className="text-right flex-shrink-0">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Valor Total</p>
+                  <p className="text-price text-base md:text-lg font-bold">
+                    {formatPrice(lineUnitPrice(item.product, item.addons) * item.quantity)}
                   </p>
-                )}
+                </div>
+              </motion.div>
+            ))}
+          </div>
 
-                {belowMinimumOrder && (
-                  <p className="text-xs text-destructive mt-3 font-sans-body">
-                    Pedido mínimo de {formatBRL(settings.minimumOrder)}.
-                  </p>
-                )}
-
+          {/* ─── Cupom de Desconto ─── */}
+          <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm mt-6">
+            <h2 className="font-serif-display text-lg text-foreground mb-3">Cupom de Desconto</h2>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+                placeholder="Digite seu cupom"
+                disabled={couponLoading}
+                className="min-w-0 flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary"
+              />
+              <button
+                type="button"
+                onClick={handleApplyCoupon}
+                disabled={couponLoading || !couponInput.trim()}
+                className="shrink-0 rounded-full bg-[#1A1613] text-white px-5 py-2.5 text-sm font-semibold hover:bg-[#C98D1B] disabled:opacity-50 transition-colors"
+              >
+                Aplicar
+              </button>
+            </div>
+            {couponError && <p className="text-xs text-destructive mt-2">{couponError}</p>}
+            {appliedCoupon && (
+              <p className="flex items-center justify-between text-xs text-muted-foreground mt-2">
+                <span>Cupom {appliedCoupon.code} aplicado</span>
                 <button
-                  className="w-full mt-6 bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors disabled:opacity-50"
-                  onClick={() => navigate("/delivery/checkout")}
-                  disabled={belowMinimumOrder}
+                  type="button"
+                  onClick={removeCoupon}
+                  className="text-destructive hover:underline"
                 >
-                  Finalizar Pedido
+                  Remover
                 </button>
+              </p>
+            )}
+          </section>
 
-                <Link
-                  to="/"
-                  className="flex items-center justify-center gap-2 mt-3 text-sm text-muted-foreground hover:text-foreground transition-colors font-sans-body"
-                >
-                  <ArrowLeft size={14} />
-                  Continuar Comprando
-                </Link>
+          {/* ─── Resumo compacto ─── */}
+          <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm mt-6">
+            <h2 className="font-serif-display text-lg text-foreground mb-4">Resumo do Pedido</h2>
+            <div className="mb-5">
+              <DeliveryModeToggle variant="full" />
+            </div>
+            <div className="space-y-3 font-sans-body text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">
+                  Subtotal ({cartCount} {cartCount === 1 ? "item" : "itens"})
+                </span>
+                <span className="text-foreground">{formatPrice(subtotal)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-muted-foreground">Taxa de entrega</span>
+                <span className="text-foreground text-right">
+                  {deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
+                    <span className="text-accent font-medium">Grátis</span>
+                  ) : deliveryFeeLabel(subtotal, mode, settings) === "A confirmar" ? (
+                    <span className="text-muted-foreground text-xs italic">A confirmar</span>
+                  ) : (
+                    formatPrice(deliveryFee)
+                  )}
+                </span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Desconto</span>
+                  <span className="text-accent font-medium">-{formatPrice(discount)}</span>
+                </div>
+              )}
+              <div className="border-t border-border pt-3 flex justify-between">
+                <span className="font-semibold text-foreground text-base">Total</span>
+                <span className="text-price text-xl">{formatPrice(deliveryTotal)}</span>
               </div>
             </div>
-          </div>
+
+            {subtotal > 0 && subtotal < settings.freeDeliveryThreshold && mode === "entrega" && (
+              <p className="text-xs text-accent mt-3 font-sans-body">
+                Faltam {formatPrice(settings.freeDeliveryThreshold - subtotal)} para frete grátis!
+              </p>
+            )}
+
+            {belowMinimumOrder && (
+              <p className="text-xs text-destructive mt-3 font-sans-body">
+                Pedido mínimo de {formatBRL(settings.minimumOrder)}.
+              </p>
+            )}
+
+            <Link
+              to="/"
+              className="flex items-center gap-2 mt-5 text-sm text-muted-foreground hover:text-foreground transition-colors font-sans-body"
+            >
+              <ArrowLeft size={14} />
+              Continuar Comprando
+            </Link>
+          </section>
         </div>
       </main>
 
-      {/* Mobile sticky checkout */}
-      <div className="lg:hidden sticky bottom-0 bg-background border-t border-border p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-        <div className="flex items-center justify-between mb-2">
-          <span className="font-sans-body text-sm text-muted-foreground">Total</span>
-          <span className="text-price text-xl">{formatPrice(deliveryTotal)}</span>
+      {/* Barra fixa embaixo: Finalizar Pedido + total */}
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-background border-t border-border shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="mx-auto w-full max-w-3xl px-4 py-3 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-sans-body text-xs text-muted-foreground">Total</p>
+            <p className="text-price text-xl font-bold leading-tight">{formatPrice(deliveryTotal)}</p>
+          </div>
+          <button
+            type="button"
+            className="shrink-0 bg-primary text-primary-foreground rounded-full px-6 md:px-8 py-3 font-semibold text-sm md:text-base hover:bg-wood-light transition-colors disabled:opacity-50 text-center leading-tight"
+            onClick={() => navigate("/delivery/checkout")}
+            disabled={belowMinimumOrder}
+          >
+            Finalizar Pedido
+            <span className="block text-[11px] font-normal opacity-80">
+              Selecione pagamento e entrega
+            </span>
+          </button>
         </div>
-        <button
-          className="w-full bg-primary text-primary-foreground rounded-full py-3.5 font-semibold text-base hover:bg-wood-light transition-colors disabled:opacity-50"
-          onClick={() => navigate("/delivery/checkout")}
-          disabled={belowMinimumOrder}
-        >
-          Finalizar Pedido
-        </button>
       </div>
 
       {/* Modal de edição do item (mesmo modal da vitrine) */}

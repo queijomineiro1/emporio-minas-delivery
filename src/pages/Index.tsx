@@ -19,6 +19,7 @@ import Footer from "@/components/Footer";
 import StoreCard from "@/components/StoreCard";
 import OffersPopup from "@/components/OffersPopup";
 import DeliverySideCart from "@/components/DeliverySideCart";
+import DeliveryLoadingScreen from "@/components/DeliveryLoadingScreen";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
@@ -34,7 +35,7 @@ const Index = () => {
   const [selectedCategory, setSelectedCategory] = useState("todas");
   // Produto escolhido no pop-up de ofertas (abre o modal de detalhe).
   const [offerProduct, setOfferProduct] = useState<Product | null>(null);
-  const { data: allProductsData } = useProducts({ perPage: 100 });
+  const { data: allProductsData, isLoading: productsLoading } = useProducts({ perPage: 100 });
   const offers = useMemo(
     () => getOfferProducts(allProductsData?.data ?? []),
     [allProductsData],
@@ -103,6 +104,10 @@ const Index = () => {
 
       {/* Pop-up de ofertas (primeira visita da sessão) */}
       <OffersPopup offers={offers} onSelect={setOfferProduct} />
+
+      {/* Tela de loading mineira: cobre a vitrine enquanto os
+          produtos carregam (mesma consulta do cardápio). */}
+      {productsLoading && !allProductsData && <DeliveryLoadingScreen />}
       <ProductDetailModal
         product={offerProduct}
         open={!!offerProduct}

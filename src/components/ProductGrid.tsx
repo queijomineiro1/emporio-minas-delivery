@@ -4,11 +4,14 @@
 // clicar no card ou em ADICIONAR. Sem link para página de produto.
 import { useMemo, useState } from "react";
 import { LayoutGrid, List, Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import ProductCard from "./ProductCard";
-import AddToCartModal from "./AddToCartModal";
 import ProductDetailModal from "./delivery/ProductDetailModal";
 import CategoryIcon from "./CategoryIcon";
 import { useActiveCategories, useProducts } from "@/hooks/useProducts";
+import { useCart } from "@/contexts/CartContext";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { isProductOnOffer } from "@/lib/offers";
 import type { Category, Product, SelectedAddon } from "@/types";
 
@@ -43,9 +46,17 @@ const ProductGrid = ({
   const { data: activeCategories = [] } = useActiveCategories();
   const [internalCategory, setInternalCategory] = useState("todas");
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
-  const [addedProduct, setAddedProduct] = useState<Product | null>(null);
-  const [addedObservation, setAddedObservation] = useState("");
-  const [addedAddons, setAddedAddons] = useState<SelectedAddon[]>([]);
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  // Quantidade no carrinho por produto, para o indicador da lista.
+  const { items: cartItems } = useCart();
+  const inCartQtyByProduct = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const item of cartItems) {
+      map.set(item.product.id, (map.get(item.product.id) ?? 0) + item.quantity);
+    }
+    return map;
+  }, [cartItems]);
   // Visualização do cardápio: grade (cartões) ou lista (linha),
   // no modelo do delivery digital. Só vale nesta sessão.
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -102,11 +113,27 @@ const ProductGrid = ({
     else setInternalCategory(slug);
   };
 
+  // Adicionar fecha só o modal do produto: sem segundo modal de
+  // confirmação. A confirmação é um toast com o botão "Ir para o
+  // carrinho"; o card do produto também passa a mostrar que o item
+  // já está no carrinho, com quantidade e atalho.
   const handleAdded = (product: Product, observation: string, addons?: SelectedAddon[]) => {
-    setAddedProduct(product);
-    setAddedObservation(observation);
-    setAddedAddons(addons ?? []);
     onAddToCart?.();
+    toast({
+      title: "Produto adicionado!",
+      description: product.name,
+      action: (
+        <ToastAction
+          altText="Ir para o carrinho"
+          onClick={() => {
+            navigate("/carrinho");
+            window.scrollTo(0, 0);
+          }}
+        >
+          Ir para o carrinho
+        </ToastAction>
+      ),
+    });
   };
 
   if (allProducts.length === 0) return null;
@@ -306,6 +333,11 @@ const ProductGrid = ({
                               Esgotado
                             </span>
                           )}
+                          {(inCartQtyByProduct.get(product.id) ?? 0) > 0 && (
+                            <span className="inline-block mt-1.5 text-[11px] font-bold text-[#9E6908] bg-[#C98D1B]/10 border border-[#C98D1B]/30 rounded-full px-2 py-0.5">
+                              {inCartQtyByProduct.get(product.id)}x no carrinho
+                            </span>
+                          )}
                         </span>
                         <span
                           aria-hidden="true"
@@ -335,15 +367,6 @@ const ProductGrid = ({
           if (!open) setDetailProduct(null);
         }}
         onAdded={handleAdded}
-      />
-
-      {/* Confirmação "Produto adicionado!" */}
-      <AddToCartModal
-        open={!!addedProduct}
-        onOpenChange={(o) => !o && setAddedProduct(null)}
-        product={addedProduct}
-        observation={addedObservation}
-        addons={addedAddons}
       />
     </section>
   );

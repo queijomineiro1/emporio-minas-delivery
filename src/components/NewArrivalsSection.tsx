@@ -1,9 +1,11 @@
 import { useCallback, useState, useRef } from "react";
 import { ChevronLeft, ChevronRight, Sparkles, ArrowRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import ProductCard from "./ProductCard";
-import AddToCartModal from "./AddToCartModal";
 import ProductDetailModal from "./delivery/ProductDetailModal";
 import { useProducts } from "@/hooks/useProducts";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import type { Product } from "@/types";
 
 interface NewArrivalsSectionProps {
@@ -15,8 +17,8 @@ const NewArrivalsSection = ({ onAddToCart, onRemoveFromCart }: NewArrivalsSectio
   // Fetch latest products (ordered by created_at desc)
   const { data: productsData, isLoading } = useProducts({ perPage: 10 });
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
-  const [addedObservation, setAddedObservation] = useState("");
+  const navigate = useNavigate();
+  const { toast } = useToast();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const newProducts = productsData?.data || [];
@@ -27,13 +29,28 @@ const NewArrivalsSection = ({ onAddToCart, onRemoveFromCart }: NewArrivalsSectio
     setDetailProduct(product);
   }, []);
 
+  // Sem segundo modal de confirmação: o modal do produto fecha e
+  // a confirmação é um toast com o botão "Ir para o carrinho".
   const handleAdded = useCallback(
     (product: Product, observation: string) => {
-      setModalProduct(product);
-      setAddedObservation(observation);
       onAddToCart?.();
+      toast({
+        title: "Produto adicionado!",
+        description: product.name,
+        action: (
+          <ToastAction
+            altText="Ir para o carrinho"
+            onClick={() => {
+              navigate("/carrinho");
+              window.scrollTo(0, 0);
+            }}
+          >
+            Ir para o carrinho
+          </ToastAction>
+        ),
+      });
     },
-    [onAddToCart]
+    [onAddToCart, navigate, toast]
   );
 
   const scroll = (direction: "left" | "right") => {
@@ -123,13 +140,6 @@ const NewArrivalsSection = ({ onAddToCart, onRemoveFromCart }: NewArrivalsSectio
           if (!open) setDetailProduct(null);
         }}
         onAdded={handleAdded}
-      />
-
-      <AddToCartModal
-        product={modalProduct}
-        open={!!modalProduct}
-        onClose={() => setModalProduct(null)}
-        observation={addedObservation}
       />
     </section>
   );

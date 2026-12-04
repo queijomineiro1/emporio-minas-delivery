@@ -1,9 +1,10 @@
 import { useState, useRef } from "react";
-import { ShoppingCart, Heart } from "lucide-react";
+import { ShoppingCart, Heart, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@/types";
 import { isProductOnOffer } from "@/lib/offers";
+import { useCart } from "@/contexts/CartContext";
 
 interface ProductCardProps {
   product: Product;
@@ -20,6 +21,12 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const outOfStock = product.stock <= 0;
+  // Quantidade deste produto já no carrinho (todas as linhas dele,
+  // com ou sem adicionais): o card mostra o estado e o atalho.
+  const { items } = useCart();
+  const inCartQty = items
+    .filter((i) => i.product.id === product.id)
+    .reduce((sum, i) => sum + i.quantity, 0);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -121,6 +128,28 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
               </p>
             )}
           </div>
+
+          {/* Já no carrinho: quantidade + atalho para o carrinho
+              (sem abrir o modal do produto). */}
+          {inCartQty > 0 && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-full bg-[#C98D1B]/10 border border-[#C98D1B]/30 px-3 py-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#9E6908]">
+                <Check size={13} strokeWidth={3} />
+                {inCartQty}x no carrinho
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate("/carrinho");
+                  window.scrollTo(0, 0);
+                }}
+                className="text-xs font-bold text-[#1A1613] hover:text-[#C98D1B] underline underline-offset-2"
+              >
+                Ir para o carrinho
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
