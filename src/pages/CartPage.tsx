@@ -86,7 +86,7 @@ const CartPage = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-background rounded-2xl p-10 md:p-16 shadow-sm text-center max-w-md mx-auto"
+            className="bg-white rounded-2xl border border-[#E7DCC6] p-10 md:p-16 shadow-md text-center max-w-md mx-auto"
           >
             <ShoppingBag size={48} className="mx-auto text-muted-foreground mb-6" />
             <h1 className="font-serif-display text-2xl md:text-3xl text-foreground mb-3">
@@ -133,7 +133,7 @@ const CartPage = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
-                className="bg-background rounded-2xl p-4 shadow-sm flex gap-4"
+                className="bg-white rounded-2xl border border-[#E7DCC6] p-4 shadow-md flex gap-4"
               >
                 {/* Foto: abre o modal de edição do item */}
                 <button
@@ -246,7 +246,7 @@ const CartPage = () => {
           </div>
 
           {/* ─── Cupom de Desconto ─── */}
-          <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm mt-6">
+          <section className="bg-white rounded-2xl border border-[#E7DCC6] p-5 md:p-6 shadow-md mt-6">
             <h2 className="font-serif-display text-lg text-foreground mb-3">Cupom de Desconto</h2>
             <div className="flex gap-2">
               <input
@@ -255,7 +255,7 @@ const CartPage = () => {
                 onChange={(e) => setCouponInput(e.target.value)}
                 placeholder="Digite seu cupom"
                 disabled={couponLoading}
-                className="min-w-0 flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary"
+                className="min-w-0 flex-1 rounded-full border border-[#D9CFC0] bg-white px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-secondary"
               />
               <button
                 type="button"
@@ -282,7 +282,7 @@ const CartPage = () => {
           </section>
 
           {/* ─── Resumo compacto ─── */}
-          <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm mt-6">
+          <section className="bg-white rounded-2xl border border-[#E7DCC6] p-5 md:p-6 shadow-md mt-6">
             <h2 className="font-serif-display text-lg text-foreground mb-4">Resumo do Pedido</h2>
             <div className="mb-5">
               <DeliveryModeToggle variant="full" />
@@ -355,7 +355,7 @@ const CartPage = () => {
       </main>
 
       {/* Barra fixa embaixo: Finalizar Pedido + total */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-background border-t border-border shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E7DCC6] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <div className="mx-auto w-full max-w-3xl px-4 py-3 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="font-sans-body text-xs text-muted-foreground">Total</p>

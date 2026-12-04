@@ -140,9 +140,12 @@ export default function AdminOrdersPage() {
   // Alerta de pedido novo (piscar + som), no modelo do delivery digital.
   // Códigos já vistos nesta sessão do painel ficam em seenCodesRef; um
   // pedido é "novo" quando seu código aparece pela primeira vez depois
-  // do painel aberto. O destaque some ao abrir o pedido ou mudar o
-  // status. O som respeita os toggles "Som de notificação" e
-  // "Notificação de novos pedidos" das Definições desta tela.
+  // do painel aberto — OU quando já estava lá na abertura, mas foi
+  // criado nos últimos 10 minutos com status Aceito (pedido feito
+  // pouco antes de abrir o painel: antes ele nunca alertava). O
+  // destaque some ao abrir o pedido ou mudar o status. O som respeita
+  // os toggles "Som de notificação" e "Notificação de novos pedidos"
+  // das Definições desta tela.
   const seenCodesRef = useRef<Set<string> | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const [newOrderCodes, setNewOrderCodes] = useState<string[]>([]);
@@ -239,13 +242,53 @@ export default function AdminOrdersPage() {
     setNewOrderCodes((prev) => prev.filter((c) => c !== code));
   };
 
+  // Janela de "pedido recente" (04/12/2026): um pedido feito POUCO
+  // ANTES de abrir o painel nunca alertava — a primeira carga só
+  // marcava os códigos como vistos, e o alerta só disparava para
+  // pedidos que chegavam com o painel já aberto. Foi exatamente o
+  // caso do Cristiano: ele fez o pedido, abriu o painel, o pedido
+  // apareceu na lista, mas sem piscar e sem som. Agora, na abertura,
+  // pedidos Aceito criados nos últimos 10 minutos contam como novos
+  // (piscar + som em loop + aviso), como se tivessem chegado com o
+  // painel aberto. Pedidos mais antigos ou sem data de criação
+  // continuam sem alertar na abertura: já não são "novos", só
+  // aguardam andamento. O pedido guarda a data de criação em
+  // createdAt (ISO, gravada no checkout); sem ela, não há como
+  // saber a idade e o pedido é tratado como visto.
+  const RECENT_NEW_WINDOW_MS = 10 * 60 * 1000;
+  const isRecentlyCreated = (o: DeliveryOrder) => {
+    if (o.status !== "Aceito") return false;
+    if (!o.createdAt) return false;
+    const t = new Date(o.createdAt).getTime();
+    if (Number.isNaN(t)) return false;
+    const age = Date.now() - t;
+    return age >= 0 && age <= RECENT_NEW_WINDOW_MS;
+  };
+
   const reload = () => {
     const orders = loadDeliveryOrders();
     const seen = seenCodesRef.current;
     if (!seen) {
-      // Primeira carga da sessão: só marca os códigos como vistos,
-      // sem alertar. Só pedidos que chegam DEPOIS disparam o alerta.
+      // Primeira carga da sessão: marca todos os códigos como
+      // vistos, mas pedidos Aceito recentes (últimos 10 minutos)
+      // contam como novos e alertam — é o pedido feito pouco antes
+      // de abrir o painel. O resto não alerta na abertura.
       seenCodesRef.current = new Set(orders.map((o) => o.code));
+      const recent = orders.filter(isRecentlyCreated);
+      if (recent.length > 0) {
+        setNewOrderCodes((prev) =>
+          Array.from(new Set([...prev, ...recent.map((o) => o.code)]))
+        );
+        const s = settingsRef.current;
+        if (s.notifyNew) {
+          toast({
+            title: recent.length === 1 ? "Novo pedido!" : `${recent.length} novos pedidos!`,
+            description: recent.map((o) => o.code).join(", "),
+          });
+          // O som é tocado pelo loop (efeito sobre newOrderCodes):
+          // repete a cada 4 s até alguém dar andamento no pedido.
+        }
+      }
     } else {
       const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Aceito");
       for (const o of orders) seen.add(o.code);

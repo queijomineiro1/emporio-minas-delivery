@@ -45,6 +45,17 @@ const PAYMENT_OPTIONS: { id: DeliveryPaymentMethod; label: string; hint: string 
   { id: "online", label: "Online", hint: "Pagamento online no pedido" },
 ];
 
+// Contraste do formulário (04/12/2026): o fundo creme da página
+// (#FAF7F2) e o bg-background dos blocos eram quase iguais, e o
+// campo com borda pálida sumia — o formulário parecia vazio. Os
+// blocos passam a cartão branco com borda quente visível e sombra
+// mais forte; os campos, fundo branco com borda visível e anel
+// dourado no foco. Só visual: nada de conteúdo ou ordem mudou.
+const SECTION_CLASS =
+  "bg-white rounded-2xl border border-[#E7DCC6] p-5 md:p-6 shadow-md";
+const FIELD_CLASS = "border-[#D9CFC0] bg-white focus-visible:ring-[#C98D1B]";
+const LABEL_CLASS = "font-semibold text-foreground";
+
 const DeliveryCheckoutPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -83,6 +94,18 @@ const DeliveryCheckoutPage = () => {
     city: "",
     state: "",
   });
+
+  // Busca de CEP no ViaCEP (04/12/2026): ao digitar os 8 dígitos,
+  // busca https://viacep.com.br/ws/{cep}/json/ (sem chave) e
+  // preenche rua, bairro, cidade e estado; o foco vai para o
+  // Número. Nunca apaga o que o cliente já digitou (número,
+  // complemento e referência nunca são tocados) e, se o CEP não
+  // for encontrado ou a busca falhar, só avisa — o cliente digita.
+  const [cepStatus, setCepStatus] = useState<string | null>(null);
+  const [cepLoading, setCepLoading] = useState(false);
+  const cepLookupRef = useRef("");
+  const cepRequestRef = useRef(0);
+  const numberInputRef = useRef<HTMLInputElement>(null);
 
   // Região escolhida na vitrine ("Onde você está?"): quando há
   // região e o endereço ainda está vazio, sugere o bairro e a
@@ -139,6 +162,64 @@ const DeliveryCheckoutPage = () => {
       title: "Bem-vindo de volta!",
       description: "Preenchemos seus dados do último pedido. Confira e ajuste se precisar.",
     });
+  };
+
+  // Regra de precedência do endereço (04/12/2026): o preenchimento
+  // pelo telefone (cadastro silencioso, acima) é o mais específico
+  // — traz o endereço completo do último pedido — e por isso ele
+  // define o endereço direto via setAddress, sem passar por aqui
+  // e sem disparar o ViaCEP. O ViaCEP só dispara quando o cliente
+  // DIGITA o CEP; se ele digitar um CEP diferente do preenchido
+  // pelo telefone, é intenção explícita dele, e o ViaCEP preenche
+  // o novo endereço (só rua/bairro/cidade/estado), mantendo
+  // número, complemento e referência.
+  const handleCepChange = (value: string) => {
+    const masked = maskCep(value);
+    setAddressField("cep", masked);
+    setCepStatus(null);
+    if (errors.cep) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.cep;
+        return next;
+      });
+    }
+    const digits = masked.replace(/\D/g, "");
+    if (digits.length !== 8) {
+      cepLookupRef.current = "";
+      return;
+    }
+    if (cepLookupRef.current === digits) return;
+    cepLookupRef.current = digits;
+    const requestId = ++cepRequestRef.current;
+    setCepLoading(true);
+    fetch(`https://viacep.com.br/ws/${digits}/json/`)
+      .then((res) => {
+        if (!res.ok) throw new Error("viacep");
+        return res.json();
+      })
+      .then((data: { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string }) => {
+        if (requestId !== cepRequestRef.current) return;
+        setCepLoading(false);
+        if (!data || data.erro) {
+          setCepStatus("CEP não encontrado, preencha o endereço.");
+          return;
+        }
+        setAddress((prev) => ({
+          ...prev,
+          street: data.logradouro || prev.street,
+          neighborhood: data.bairro || prev.neighborhood,
+          city: data.localidade || prev.city,
+          state: data.uf || prev.state,
+        }));
+        setCepStatus(null);
+        numberInputRef.current?.focus();
+      })
+      .catch(() => {
+        if (requestId !== cepRequestRef.current) return;
+        setCepLoading(false);
+        setCepStatus("CEP não encontrado, preencha o endereço.");
+      });
   };
 
   const deliveryFee = deliveryFeeFor(subtotal, mode, settings, deliveryType);
@@ -289,7 +370,7 @@ const DeliveryCheckoutPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
             <div className="space-y-6">
               {/* Modo de entrega */}
-              <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm">
+              <section className={SECTION_CLASS}>
                 <h2 className="font-serif-display text-lg text-foreground mb-3">Como você quer receber?</h2>
                 <p className="flex items-center gap-2 text-sm text-foreground">
                   {mode === "retirada" ? <Store size={16} /> : <Truck size={16} />}
@@ -404,10 +485,10 @@ const DeliveryCheckoutPage = () => {
               {/* Seus dados: o telefone vem primeiro porque é ele que
                   identifica o cliente e preenche o resto (cadastro
                   silencioso, a partir dos pedidos anteriores). */}
-              <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+              <section className={SECTION_CLASS + " space-y-4"}>
                 <h2 className="font-serif-display text-lg text-foreground">Seus dados</h2>
                 <div>
-                  <Label htmlFor="delivery-phone">Seu telefone</Label>
+                  <Label htmlFor="delivery-phone" className={LABEL_CLASS}>Seu telefone</Label>
                   <Input
                     id="delivery-phone"
                     value={phone}
@@ -415,7 +496,8 @@ const DeliveryCheckoutPage = () => {
                     placeholder="(61) 99999-9999"
                     inputMode="tel"
                     autoComplete="tel"
-                  />
+                      className={FIELD_CLASS}
+                    />
                   {errors.phone && <p className="text-xs text-destructive mt-1">{errors.phone}</p>}
                   <p className="text-xs text-muted-foreground mt-1">
                     Já pediu antes? Digite o mesmo telefone e preenchemos
@@ -428,25 +510,27 @@ const DeliveryCheckoutPage = () => {
                   )}
                 </div>
                 <div>
-                  <Label htmlFor="delivery-name">Seu nome</Label>
+                  <Label htmlFor="delivery-name" className={LABEL_CLASS}>Seu nome</Label>
                   <Input
                     id="delivery-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Seu nome completo"
                     autoComplete="name"
-                  />
+                      className={FIELD_CLASS}
+                    />
                   {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="delivery-notes">Alguma observação?</Label>
+                  <Label htmlFor="delivery-notes" className={LABEL_CLASS}>Alguma observação?</Label>
                   <Textarea
                     id="delivery-notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Observação do pedido"
                     maxLength={500}
-                  />
+                      className={FIELD_CLASS}
+                    />
                 </div>
                 <label className="flex items-start gap-2 text-sm text-foreground cursor-pointer">
                   <input
@@ -464,7 +548,7 @@ const DeliveryCheckoutPage = () => {
 
               {/* Endereço de retirada, só na retirada */}
               {mode === "retirada" && (
-                <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-2">
+                <section className={SECTION_CLASS + " space-y-2"}>
                   <h2 className="font-serif-display text-lg text-foreground">Endereço de retirada</h2>
                   {pickupStore ? (
                     <>
@@ -494,96 +578,104 @@ const DeliveryCheckoutPage = () => {
                 </section>
               )}
 
-              {/* Endereço, só na entrega */}
+              {/* Endereço, só na entrega. Ordem (04/12/2026): CEP →
+                  Rua → Número → Bairro → Cidade → Estado, com o
+                  ponto de referência por último. O CEP busca o
+                  endereço no ViaCEP ao completar 8 dígitos. */}
               {mode === "entrega" && (
-                <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+                <section className={SECTION_CLASS + " space-y-4"}>
                   <h2 className="font-serif-display text-lg text-foreground">Endereço de entrega</h2>
                   <p className="text-xs text-muted-foreground">
-                    Todos os campos são obrigatórios, exceto complemento e
-                    ponto de referência.
+                    Digite o CEP que buscamos o endereço
+                    automaticamente. Todos os campos são obrigatórios,
+                    exceto complemento e ponto de referência.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="delivery-cep">CEP</Label>
-                      <Input
-                        id="delivery-cep"
-                        value={address.cep}
-                        onChange={(e) => setAddressField("cep", maskCep(e.target.value))}
-                        placeholder="00000-000"
-                        inputMode="numeric"
-                      />
-                      {errors.cep && <p className="text-xs text-destructive mt-1">{errors.cep}</p>}
-                    </div>
-                    <div>
-                      <Label htmlFor="delivery-number">Número</Label>
-                      <Input
-                        id="delivery-number"
-                        value={address.number}
-                        onChange={(e) => setAddressField("number", e.target.value)}
-                        placeholder="Número"
-                      />
-                      {errors.number && <p className="text-xs text-destructive mt-1">{errors.number}</p>}
-                    </div>
+                  <div>
+                    <Label htmlFor="delivery-cep" className={LABEL_CLASS}>CEP</Label>
+                    <Input
+                      id="delivery-cep"
+                      value={address.cep}
+                      onChange={(e) => handleCepChange(e.target.value)}
+                      placeholder="00000-000"
+                      inputMode="numeric"
+                      className={FIELD_CLASS}
+                    />
+                    {errors.cep && <p className="text-xs text-destructive mt-1">{errors.cep}</p>}
+                    {cepLoading && (
+                      <p className="text-xs text-muted-foreground mt-1">Buscando endereço...</p>
+                    )}
+                    {!cepLoading && cepStatus && (
+                      <p className="text-xs text-amber-700 mt-1">{cepStatus}</p>
+                    )}
                   </div>
                   <div>
-                    <Label htmlFor="delivery-street">Rua</Label>
+                    <Label htmlFor="delivery-street" className={LABEL_CLASS}>Rua</Label>
                     <Input
                       id="delivery-street"
                       value={address.street}
                       onChange={(e) => setAddressField("street", e.target.value)}
                       placeholder="Rua, avenida"
+                      className={FIELD_CLASS}
                     />
                     {errors.street && <p className="text-xs text-destructive mt-1">{errors.street}</p>}
                   </div>
-                  <div>
-                    <Label htmlFor="delivery-complement">Complemento (opcional)</Label>
-                    <Input
-                      id="delivery-complement"
-                      value={address.complement}
-                      onChange={(e) => setAddressField("complement", e.target.value)}
-                      placeholder="Apartamento, bloco, sala"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="delivery-reference-point">Ponto de referência (opcional)</Label>
-                    <Input
-                      id="delivery-reference-point"
-                      value={address.referencePoint ?? ""}
-                      onChange={(e) => setAddressField("referencePoint", e.target.value)}
-                      placeholder="Ex.: em frente à padaria, portão verde"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="delivery-number" className={LABEL_CLASS}>Número</Label>
+                      <Input
+                        id="delivery-number"
+                        ref={numberInputRef}
+                        value={address.number}
+                        onChange={(e) => setAddressField("number", e.target.value)}
+                        placeholder="Número"
+                        className={FIELD_CLASS}
+                      />
+                      {errors.number && <p className="text-xs text-destructive mt-1">{errors.number}</p>}
+                    </div>
+                    <div>
+                      <Label htmlFor="delivery-complement" className={LABEL_CLASS}>Complemento (opcional)</Label>
+                      <Input
+                        id="delivery-complement"
+                        value={address.complement}
+                        onChange={(e) => setAddressField("complement", e.target.value)}
+                        placeholder="Apartamento, bloco, sala"
+                        className={FIELD_CLASS}
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="delivery-neighborhood">Bairro</Label>
+                      <Label htmlFor="delivery-neighborhood" className={LABEL_CLASS}>Bairro</Label>
                       <Input
                         id="delivery-neighborhood"
                         value={address.neighborhood}
                         onChange={(e) => setAddressField("neighborhood", e.target.value)}
                         placeholder="Bairro"
+                        className={FIELD_CLASS}
                       />
                       {errors.neighborhood && (
                         <p className="text-xs text-destructive mt-1">{errors.neighborhood}</p>
                       )}
                     </div>
                     <div>
-                      <Label htmlFor="delivery-city">Cidade</Label>
+                      <Label htmlFor="delivery-city" className={LABEL_CLASS}>Cidade</Label>
                       <Input
                         id="delivery-city"
                         value={address.city}
                         onChange={(e) => setAddressField("city", e.target.value)}
                         placeholder="Cidade"
+                        className={FIELD_CLASS}
                       />
                       {errors.city && <p className="text-xs text-destructive mt-1">{errors.city}</p>}
                     </div>
                   </div>
                   <div>
-                    <Label htmlFor="delivery-state">Estado</Label>
+                    <Label htmlFor="delivery-state" className={LABEL_CLASS}>Estado</Label>
                     <select
                       id="delivery-state"
                       value={address.state}
                       onChange={(e) => setAddressField("state", e.target.value)}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex h-10 w-full rounded-md border border-[#D9CFC0] bg-white px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C98D1B]"
                     >
                       <option value="">Selecione</option>
                       {STATES.map((state) => (
@@ -594,11 +686,21 @@ const DeliveryCheckoutPage = () => {
                     </select>
                     {errors.state && <p className="text-xs text-destructive mt-1">{errors.state}</p>}
                   </div>
+                  <div>
+                    <Label htmlFor="delivery-reference-point" className={LABEL_CLASS}>Ponto de referência (opcional)</Label>
+                    <Input
+                      id="delivery-reference-point"
+                      value={address.referencePoint ?? ""}
+                      onChange={(e) => setAddressField("referencePoint", e.target.value)}
+                      placeholder="Ex.: em frente à padaria, portão verde"
+                      className={FIELD_CLASS}
+                    />
+                  </div>
                 </section>
               )}
 
               {/* Agendamento */}
-              <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+              <section className={SECTION_CLASS + " space-y-4"}>
                 <label className="flex items-start gap-2 text-sm font-medium text-foreground cursor-pointer">
                   <input
                     type="checkbox"
@@ -613,12 +715,13 @@ const DeliveryCheckoutPage = () => {
                 </label>
                 {schedule && (
                   <div>
-                    <Label htmlFor="delivery-scheduled-at">Data e hora</Label>
+                    <Label htmlFor="delivery-scheduled-at" className={LABEL_CLASS}>Data e hora</Label>
                     <Input
                       id="delivery-scheduled-at"
                       type="datetime-local"
                       value={scheduledAt}
                       onChange={(e) => setScheduledAt(e.target.value)}
+                      className={FIELD_CLASS}
                     />
                     {errors.scheduledAt && (
                       <p className="text-xs text-destructive mt-1">{errors.scheduledAt}</p>
@@ -628,7 +731,7 @@ const DeliveryCheckoutPage = () => {
               </section>
 
               {/* Pagamento */}
-              <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+              <section className={SECTION_CLASS + " space-y-4"}>
                 <h2 className="font-serif-display text-lg text-foreground">Formas de pagamento</h2>
                 <div className="space-y-2" role="radiogroup" aria-label="Formas de pagamento">
                   {PAYMENT_OPTIONS.map((option) => (
@@ -661,13 +764,14 @@ const DeliveryCheckoutPage = () => {
                 </div>
                 {paymentMethod === "dinheiro" && (
                   <div>
-                    <Label htmlFor="delivery-change">Troco para quanto? (opcional)</Label>
+                    <Label htmlFor="delivery-change" className={LABEL_CLASS}>Troco para quanto? (opcional)</Label>
                     <Input
                       id="delivery-change"
                       value={changeFor}
                       onChange={(e) => setChangeFor(e.target.value)}
                       placeholder="Ex.: 100,00. Deixe vazio se não precisar de troco."
                       inputMode="decimal"
+                      className={FIELD_CLASS}
                     />
                   </div>
                 )}
@@ -693,7 +797,7 @@ const DeliveryCheckoutPage = () => {
                 (max-h só nela), então o total e o botão Confirmar
                 ficam sempre visíveis mesmo com muitos itens. */}
             <aside>
-              <div className="lg:sticky lg:top-24 bg-background rounded-2xl p-6 shadow-sm">
+              <div className="lg:sticky lg:top-24 bg-white rounded-2xl border border-[#E7DCC6] p-6 shadow-md">
                 <h2 className="font-serif-display text-lg text-foreground mb-4">Resumo do pedido</h2>
                 <div className="space-y-4 mb-5 lg:max-h-[40vh] lg:overflow-y-auto lg:pr-1">
                   {items.map((item) => {
@@ -765,6 +869,7 @@ const DeliveryCheckoutPage = () => {
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="Cupom de desconto"
                       disabled={couponLoading}
+                      className={FIELD_CLASS}
                     />
                     <Button
                       type="button"

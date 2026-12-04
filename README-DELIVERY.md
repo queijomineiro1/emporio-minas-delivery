@@ -406,3 +406,49 @@ obrigatória): a vitrine continua abrindo direto, sem travar nada.
   não varia por região; a linha do checkout deixa isso claro.
   Quando a Nila passar a tabela por região, este campo vira o
   gancho: o mapeamento já existe e o checkout já recebe a região.
+
+## Contraste do checkout, CEP com busca e som de pedido recente (04/12/2026)
+
+Três correções pedidas pelo Cristiano depois de testar ele mesmo.
+
+- **Contraste do formulário.** Causa: o fundo creme da página
+  (#FAF7F2) e o `bg-background` dos blocos eram quase iguais, e o
+  campo com borda pálida sumia — o formulário parecia vazio. Os
+  blocos do checkout (modo, seus dados, endereços, agendamento,
+  pagamento) e o resumo passam a cartão branco com borda quente
+  visível (`#E7DCC6`) e sombra mais forte; os campos, fundo branco
+  com borda visível (`#D9CFC0`) e anel dourado no foco; os rótulos
+  ficam em negrito. O carrinho recebeu o mesmo tratamento (cards
+  dos itens, cupom, resumo e barra fixa). Só visual: nada de
+  conteúdo ou ordem mudou.
+- **CEP com busca automática (ViaCEP).** Ordem nova do endereço:
+  CEP → Rua → Número → Bairro → Cidade → Estado, com o ponto de
+  referência por último (complemento fica junto ao número). Ao
+  digitar os 8 dígitos, busca `https://viacep.com.br/ws/{cep}/json/`
+  (sem chave) e preenche rua, bairro, cidade e estado; o foco vai
+  para o Número. Se o CEP não for encontrado ou a busca falhar,
+  mostra "CEP não encontrado, preencha o endereço." e não apaga
+  nada do que o cliente digitou. Regra de precedência: o
+  preenchimento pelo telefone (cadastro silencioso) é o mais
+  específico e define o endereço direto, sem disparar o ViaCEP;
+  o ViaCEP só dispara quando o cliente DIGITA o CEP e nunca toca
+  em número, complemento e referência; se o cliente digitar um
+  CEP diferente do preenchido pelo telefone, o ViaCEP preenche o
+  novo endereço (intenção explícita dele), mantendo
+  número/complemento/referência.
+- **Som de pedido novo que não tocou.** Causa diagnosticada: na
+  primeira carga o painel marcava todos os pedidos existentes
+  como "vistos", sem alertar — o alerta só disparava para pedidos
+  que chegavam com o painel já aberto. O Cristiano fez o pedido
+  e abriu o painel depois: o pedido apareceu na lista, mas sem
+  piscar e sem som. Correção: na abertura, pedidos Aceito
+  criados nos últimos 10 minutos contam como novos (piscar + som
+  em loop + aviso), como se tivessem chegado com o painel aberto.
+  Pedidos mais antigos ou sem data de criação continuam sem
+  alertar na abertura. A data de criação é o `createdAt` (ISO)
+  gravado no checkout. O loop existente não mudou (som a cada 4 s
+  até dar andamento no pedido) nem o botão "Testar som". Limite
+  conhecido: o som só toca depois que alguém clicou na página
+  do painel (regra de autoplay do navegador); antes disso, só o
+  destaque visual funciona. Lógica validada por simulação em Node
+  (10 casos, incluindo o caso do Cristiano e as bordas de 10 min).
