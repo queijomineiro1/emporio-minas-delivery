@@ -19,8 +19,153 @@ export interface DayHours {
 
 export type DeliveryMode = "entrega" | "retirada";
 
+/** Tipo da entrega: programada (lote, taxa promocional) ou imediata (taxa cheia). */
+export type DeliveryType = "programada" | "imediata";
+
+export const DELIVERY_TYPE_LABELS: Record<DeliveryType, string> = {
+  programada: "Entrega programada",
+  imediata: "Entrega imediata",
+};
+
+/**
+ * Uma loja de retirada da Empório Minas. As 3 lojas atendem SÓ
+ * retirada (confirmado pela proprietária Nilo, áudios de
+ * 01/12/2026): quem escolhe Retirada vê as 3 e escolhe uma; o
+ * delivery é pedido no app e cai no telefone dela. O WhatsApp de
+ * cada loja é o da arte "Visite nossas lojas".
+ */
+export interface PickupStore {
+  id: string;
+  /** Nome curto, ex.: "Sudoeste • SQSW 300". */
+  name: string;
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  cep: string;
+  /** Só dígitos, com DDD, ex.: "61993723973". */
+  whatsapp: string;
+  active: boolean;
+}
+
+/**
+ * As 3 lojas, da arte "Visite nossas lojas" (01/12/2026).
+ * ATENÇÃO — SQSW 105: na arte o WhatsApp está com 8 dígitos
+ * ((61) 9136-3395); a proprietária só corrigiu o da SQSW 300 no
+ * áudio das 19:46 (9372-3973 → 99372-3973). Confirmar com ela se
+ * o da SQSW 105 é 99136-3395 antes de divulgar. O CEP das lojas
+ * SQSW 105 e CLN 115 não foi informado; fica vazio até confirmarem.
+ */
+export function defaultPickupStores(): PickupStore[] {
+  return [
+    {
+      id: "sqsw-105",
+      name: "Sudoeste • SQSW 105",
+      street: "SQSW 105",
+      number: "Projeção 01",
+      complement: "Entrada da quadra residencial",
+      neighborhood: "Setor Sudoeste",
+      city: "Brasília",
+      state: "DF",
+      cep: "",
+      whatsapp: "6191363395",
+      active: true,
+    },
+    {
+      id: "sqsw-300",
+      name: "Sudoeste • SQSW 300",
+      street: "SQSW 300",
+      number: "Projeção 01",
+      complement: "Entrada da quadra residencial",
+      neighborhood: "Setor Sudoeste",
+      city: "Brasília",
+      state: "DF",
+      cep: "70673-020",
+      whatsapp: "61993723973",
+      active: true,
+    },
+    {
+      id: "cln-115",
+      name: "Asa Norte • CLN 115",
+      street: "CLN 115",
+      number: "Bloco D, Loja 60",
+      complement: "Atrás do Dilô Gastronomia",
+      neighborhood: "Asa Norte",
+      city: "Brasília",
+      state: "DF",
+      cep: "",
+      whatsapp: "61996677425",
+      active: true,
+    },
+  ];
+}
+
+/** Endereço completo de uma loja, montado dos campos estruturados. */
+export function composeStoreAddress(store: PickupStore): string {
+  const head = [store.street, store.number].filter(Boolean).join(", ");
+  const headWithComplement = store.complement
+    ? `${head} - ${store.complement}`
+    : head;
+  const mid = [store.neighborhood, store.city, store.state]
+    .filter(Boolean)
+    .join(", ");
+  const tail = store.cep ? `CEP ${store.cep}` : "";
+  return [headWithComplement, mid, tail].filter(Boolean).join(", ");
+}
+
+/** Rótulo curto do endereço de uma loja. */
+export function composeStoreAddressLabel(store: PickupStore): string {
+  return [
+    store.street,
+    store.number,
+    store.neighborhood,
+    `${store.city}, ${store.state}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** Lojas ativas (aparecem para o cliente escolher na retirada). */
+export function activePickupStores(settings: DeliverySettings): PickupStore[] {
+  const list = Array.isArray(settings.stores) ? settings.stores : [];
+  return list.filter((s) => s.active);
+}
+
+/** Uma loja pelo id, ou null quando não existe. */
+export function pickupStoreById(
+  settings: DeliverySettings,
+  id: string | undefined | null
+): PickupStore | null {
+  if (!id) return null;
+  const list = Array.isArray(settings.stores) ? settings.stores : [];
+  return list.find((s) => s.id === id) || null;
+}
+
+/** Loja padrão da retirada: a SQSW 300 (loja original, do endereço
+ *  único usado até aqui) quando ativa; senão, a primeira ativa. */
+export function defaultPickupStore(settings: DeliverySettings): PickupStore | null {
+  const active = activePickupStores(settings);
+  return active.find((s) => s.id === "sqsw-300") || active[0] || null;
+}
+
+/** Telefone com DDD, no formato (61) 99372-3973. Sem máscara válida, devolve os dígitos. */
+export function formatPhoneDisplay(digits: string): string {
+  const d = (digits || "").replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
+}
+
 export interface DeliverySettings {
   storeName: string;
+  /** Lojas de retirada (3, da arte "Visite nossas lojas"). A loja
+   *  escolhida é a fonte da verdade do endereço de retirada; os
+   *  campos pickupAddress e address* abaixo são legado da época do
+   *  endereço único (SQSW 300) e só existem para migrar o que já
+   *  foi salvo no painel — o endereço exibido agora vem das lojas. */
+  stores: PickupStore[];
   pickupAddressLabel: string;
   pickupAddress: string;
   pickupCep: string;
@@ -29,7 +174,21 @@ export interface DeliverySettings {
   hoursConfirmed: boolean;
   openingHoursLabel: string;
   deliveryFeeConfirmed: boolean;
+  /** Taxa promocional: entrega em lote (programada). */
   deliveryFee: number;
+  /** Taxa cheia: entrega imediata, a qualquer hora. Valor
+   *  PROVISÓRIO (R$ 15,00), a confirmar com a cliente. */
+  expressDeliveryFee: number;
+  /** false = valor provisório, ainda não confirmado com a cliente. */
+  expressDeliveryFeeConfirmed: boolean;
+  /** Hora de corte do lote (0–23). Pedidos até essa hora entram no
+   *  lote do dia (entregues à tarde); depois dela, só na manhã
+   *  seguinte — salvo com taxa cheia (entrega imediata). */
+  cutoffHour: number;
+  /** Mostra o aviso vermelho de corte ao abrir a vitrine. */
+  showCutoffNotice: boolean;
+  /** Texto do aviso; {hora} vira o horário de corte ("12h"). */
+  cutoffNoticeText: string;
   freeDeliveryThreshold: number;
   minimumOrderConfirmed: boolean;
   minimumOrder: number;
@@ -129,6 +288,11 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // Nome apresentado nas telas do delivery.
   storeName: "Empório Minas Delivery",
 
+  // Lojas de retirada (3, da arte "Visite nossas lojas", 01/12/2026).
+  // Editáveis no painel (Definições > Lojas). A SQSW 300 é a loja
+  // do endereço único usado até aqui; as outras duas entram agora.
+  stores: defaultPickupStores(),
+
   // Endereço de retirada informado pelo Cristiano em 30/11/2026.
   // Editável no painel do admin (menu Definições).
   pickupAddressLabel: "SQSW 300, Projeção 01, Setor Sudoeste, Brasília, DF",
@@ -146,9 +310,30 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // os testes. Vale para pedidos abaixo do limite de frete grátis:
   // a partir de R$ 150,00 de subtotal a entrega fica grátis, regra
   // já usada na página do carrinho do e-commerce e mantida na v1.
+  // Desde 03/12/2026 esta é a TAXA PROMOCIONAL (entrega em lote):
+  // pedidos até o corte entram no lote do motoboy; o frete grátis
+  // acima de R$ 150 continua valendo só para ela.
   deliveryFeeConfirmed: true,
   deliveryFee: 5,
   freeDeliveryThreshold: 150,
+
+  // PROVISÓRIO, a confirmar com a cliente (Nilo não passou o
+  // valor; R$ 15,00 é um palpite, não um preço da loja): taxa
+  // cheia da entrega imediata — o motoboy se desloca só para
+  // aquele pedido, a qualquer hora. A taxa cheia é sempre cobrada
+  // (não tem frete grátis) e aparece no painel com o selo
+  // "valor provisório".
+  expressDeliveryFee: 15,
+  expressDeliveryFeeConfirmed: false,
+
+  // Corte do lote: pedidos feitos até as 12h entram no lote e são
+  // entregues à tarde no mesmo dia; depois das 12h, só na manhã
+  // seguinte (salvo com taxa cheia). Horário e texto do aviso são
+  // editáveis no painel (Definições > Opções de Entrega).
+  cutoffHour: 12,
+  showCutoffNotice: true,
+  cutoffNoticeText:
+    "Atenção: pedidos feitos até as {hora} são entregues no mesmo dia, à tarde. Pedidos feitos após as {hora} são entregues na manhã do dia seguinte. Precisa receber hoje fora desse horário? Escolha a entrega imediata no checkout.",
 
   // TESTE: pedido mínimo de R$ 20,00, pedido pelo Cristiano para
   // os testes. Já é verificado no checkout do delivery.
@@ -289,8 +474,16 @@ export function normalizeCnpj(value: string): string {
   return value.replace(/\D/g, "").slice(0, 14);
 }
 
-/** Endereço de retirada completo, montado dos campos estruturados. */
+/**
+ * Endereço de retirada completo. LEGADO da época do endereço único:
+ * agora é o endereço da loja padrão (primeira ativa); a loja
+ * escolhida pelo cliente é a fonte da verdade e vem de
+ * composeStoreAddress. Mantido para os pontos que ainda mostram
+ * "o endereço de retirada" sem uma loja escolhida.
+ */
 export function composePickupAddress(s: DeliverySettings): string {
+  const store = defaultPickupStore(s);
+  if (store) return composeStoreAddress(store);
   const head = [s.addressStreet, s.addressNumber].filter(Boolean).join(", ");
   const headWithComplement = s.addressComplement
     ? `${head} - ${s.addressComplement}`
@@ -302,8 +495,10 @@ export function composePickupAddress(s: DeliverySettings): string {
   return [headWithComplement, mid, tail].filter(Boolean).join(", ");
 }
 
-/** Rótulo curto do endereço de retirada. */
+/** Rótulo curto do endereço de retirada (loja padrão, primeira ativa). */
 export function composePickupAddressLabel(s: DeliverySettings): string {
+  const store = defaultPickupStore(s);
+  if (store) return composeStoreAddressLabel(store);
   return [
     s.addressStreet,
     s.addressNumber,
@@ -312,6 +507,47 @@ export function composePickupAddressLabel(s: DeliverySettings): string {
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** Horário de corte no formato "12h". */
+export function cutoffHourLabel(settings: DeliverySettings): string {
+  return `${settings.cutoffHour}h`;
+}
+
+/** Texto do aviso vermelho, com {hora} trocado pelo corte ("12h"). */
+export function cutoffNoticeText(settings: DeliverySettings): string {
+  const text = (settings.cutoffNoticeText || "").trim();
+  if (!text) return "";
+  return text.split("{hora}").join(cutoffHourLabel(settings));
+}
+
+/** Agora é antes do corte do lote? (Pedidos até o corte entram no lote do dia.) */
+export function isBeforeCutoff(
+  settings: DeliverySettings,
+  now: Date = new Date()
+): boolean {
+  return now.getHours() < settings.cutoffHour;
+}
+
+/**
+ * Prazo estimado da entrega, conforme o tipo e o horário.
+ * Programada: antes do corte, "hoje à tarde"; depois, "amanhã de
+ * manhã". Imediata: "hoje, a qualquer hora". Com agendamento, o
+ * prazo é a data agendada.
+ */
+export function deliveryEstimateLabel(
+  settings: DeliverySettings,
+  type: DeliveryType,
+  now: Date = new Date(),
+  scheduled = false
+): string {
+  if (type === "imediata") {
+    return scheduled ? "Entrega imediata na data agendada" : "Receba hoje, a qualquer hora";
+  }
+  if (scheduled) return "Entrega na data agendada";
+  return isBeforeCutoff(settings, now)
+    ? "Receba hoje à tarde"
+    : "Receba amanhã de manhã";
 }
 
 /** Normaliza um CEP para o formato 00000-000. Devolve "" se inválido. */
@@ -354,6 +590,42 @@ export function validateDeliverySettings(
   }
   if (!Number.isFinite(Number(settings.deliveryFee)) || Number(settings.deliveryFee) < 0) {
     errors.deliveryFee = "Informe uma taxa de entrega válida, zero ou maior.";
+  }
+  if (
+    !Number.isFinite(Number(settings.expressDeliveryFee)) ||
+    Number(settings.expressDeliveryFee) < 0
+  ) {
+    errors.expressDeliveryFee = "Informe uma taxa cheia válida, zero ou maior.";
+  }
+  const cutoff = Number(settings.cutoffHour);
+  if (!Number.isInteger(cutoff) || cutoff < 0 || cutoff > 23) {
+    errors.cutoffHour = "Informe o corte em horas, de 0 a 23 (ex.: 12).";
+  }
+  if (settings.showCutoffNotice && !asText(settings.cutoffNoticeText, "")) {
+    errors.cutoffNoticeText = "Informe o texto do aviso de corte, ou desligue o aviso.";
+  }
+  // Lojas de retirada: ao menos uma ativa, e cada loja precisa de
+  // nome e endereço mínimo (rua + cidade). O WhatsApp pode ficar
+  // vazio, mas sem ele a loja aparece sem contato.
+  if (Array.isArray((settings as any).stores)) {
+    const stores = (settings as any).stores as PickupStore[];
+    if (stores.length === 0) {
+      errors.stores = "Cadastre ao menos uma loja de retirada.";
+    } else {
+      if (!stores.some((s) => s.active)) {
+        errors.stores = "Ative ao menos uma loja para a retirada funcionar.";
+      }
+      stores.forEach((s, i) => {
+        if (!asText(s.name, "")) errors[`store-${i}-name`] = "Informe o nome da loja.";
+        if (!asText(s.street, "") || !asText(s.city, "")) {
+          errors[`store-${i}-address`] = "Informe ao menos rua e cidade da loja.";
+        }
+        const digits = whatsappDigits(s.whatsapp || "");
+        if (s.whatsapp && (digits.length < 10 || digits.length > 13)) {
+          errors[`store-${i}-whatsapp`] = "WhatsApp inválido: use DDD + número, só dígitos.";
+        }
+      });
+    }
   }
   if (
     !Number.isFinite(Number(settings.freeDeliveryThreshold)) ||
@@ -492,6 +764,58 @@ function asLoadingPhrases(value: unknown): string[] {
   return phrases.length > 0 ? phrases : [...DEFAULT_LOADING_PHRASES];
 }
 
+/** Uma loja de retirada, com os campos validados e os padrões por campo. */
+function asPickupStore(value: unknown, fallback: PickupStore): PickupStore {
+  if (!isRecord(value)) return { ...fallback };
+  return {
+    id: asText(value.id, fallback.id) || fallback.id,
+    name: asText(value.name, fallback.name),
+    street: asText(value.street, fallback.street),
+    number: asText(value.number, fallback.number),
+    complement: asText(value.complement, fallback.complement),
+    neighborhood: asText(value.neighborhood, fallback.neighborhood),
+    city: asText(value.city, fallback.city),
+    state: asText(value.state, fallback.state).toUpperCase(),
+    cep: normalizeCep(String(value.cep ?? "")) || fallback.cep,
+    whatsapp: whatsappDigits(String(value.whatsapp ?? "")) || fallback.whatsapp,
+    active: asBoolean(value.active, fallback.active),
+  };
+}
+
+/**
+ * As lojas de retirada. MIGRAÇÃO: quando ainda não há lojas salvas
+ * (painel antigo, endereço único), a loja SQSW 300 nasce do
+ * endereço estruturado já salvo (rua/número/bairro/cidade/estado/
+ * CEP da aba Endereço antiga) — qualquer edição feita lá é
+ * preservada — e as outras duas entram com os padrões da arte.
+ * Depois que as lojas existem, o endereço antigo não vence mais
+ * sobre a escolha: as lojas são a fonte da verdade.
+ */
+function asPickupStores(
+  value: unknown,
+  partial: Partial<DeliverySettings>
+): PickupStore[] {
+  const defaults = defaultPickupStores();
+  if (Array.isArray(value) && value.length > 0) {
+    return value.map((v, i) =>
+      asPickupStore(v, defaults[i] || defaults[defaults.length - 1])
+    );
+  }
+  return defaults.map((d) => {
+    if (d.id !== "sqsw-300") return { ...d };
+    return {
+      ...d,
+      street: asText(partial.addressStreet, d.street),
+      number: asText(partial.addressNumber, d.number),
+      complement: asText(partial.addressComplement, d.complement),
+      neighborhood: asText(partial.addressNeighborhood, d.neighborhood),
+      city: asText(partial.pickupCity, d.city),
+      state: asText(partial.pickupState, d.state).toUpperCase(),
+      cep: normalizeCep(String(partial.pickupCep ?? "")) || d.cep,
+    };
+  });
+}
+
 function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
   const cep = normalizeCep(String(partial.pickupCep ?? ""));
   const merged: DeliverySettings = {
@@ -533,6 +857,29 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
       DEFAULT_DELIVERY_SETTINGS.printerConfigured
     ),
     deliveryFee: asNumber(partial.deliveryFee, DEFAULT_DELIVERY_SETTINGS.deliveryFee),
+    expressDeliveryFee: asNumber(
+      partial.expressDeliveryFee,
+      DEFAULT_DELIVERY_SETTINGS.expressDeliveryFee
+    ),
+    expressDeliveryFeeConfirmed: asBoolean(
+      partial.expressDeliveryFeeConfirmed,
+      DEFAULT_DELIVERY_SETTINGS.expressDeliveryFeeConfirmed
+    ),
+    cutoffHour: (() => {
+      const h = Number(partial.cutoffHour);
+      return Number.isInteger(h) && h >= 0 && h <= 23
+        ? h
+        : DEFAULT_DELIVERY_SETTINGS.cutoffHour;
+    })(),
+    showCutoffNotice: asBoolean(
+      partial.showCutoffNotice,
+      DEFAULT_DELIVERY_SETTINGS.showCutoffNotice
+    ),
+    cutoffNoticeText: asText(
+      partial.cutoffNoticeText,
+      DEFAULT_DELIVERY_SETTINGS.cutoffNoticeText
+    ),
+    stores: asPickupStores(partial.stores, partial),
     freeDeliveryThreshold: asNumber(
       partial.freeDeliveryThreshold,
       DEFAULT_DELIVERY_SETTINGS.freeDeliveryThreshold
@@ -595,12 +942,11 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     loadingPhrases: asLoadingPhrases(partial.loadingPhrases),
   };
 
-  // Endereço de retirada: a fonte única são os campos estruturados
-  // da aba Endereço (Definições). O rótulo e o endereço completo são
-  // sempre recompostos daqui, e qualquer texto livre salvo antes
-  // em outro formato é descartado.
-  // Assim o endereço exibido em todo o fluxo do delivery é um só:
-  // o cadastrado nas Definições.
+  // Endereço de retirada (legado, época do endereço único): a
+  // fonte agora são as lojas. O rótulo e o endereço completo são
+  // recompostos da loja padrão (primeira ativa), e qualquer texto
+  // livre salvo antes em outro formato é descartado. A loja
+  // escolhida pelo cliente (não este campo) é o que vale no pedido.
   merged.pickupAddress =
     composePickupAddress(merged) || DEFAULT_DELIVERY_SETTINGS.pickupAddress;
   merged.pickupAddressLabel =
@@ -654,13 +1000,19 @@ export function formatBRL(value: number): string {
   return `R$ ${value.toFixed(2).replace(".", ",")}`;
 }
 
-/** Taxa de entrega da v1. Retirada nunca tem taxa. */
+/**
+ * Taxa de entrega. Retirada nunca tem taxa. Entrega programada
+ * (lote): taxa promocional, grátis acima do limite. Entrega
+ * imediata: taxa cheia, sempre cobrada (sem frete grátis).
+ */
 export function deliveryFeeFor(
   subtotal: number,
   mode: DeliveryMode,
-  settings: DeliverySettings = loadDeliverySettings()
+  settings: DeliverySettings = loadDeliverySettings(),
+  deliveryType: DeliveryType = "programada"
 ): number {
   if (mode === "retirada") return 0;
+  if (deliveryType === "imediata") return settings.expressDeliveryFee;
   if (subtotal >= settings.freeDeliveryThreshold) return 0;
   return settings.deliveryFee;
 }
@@ -669,9 +1021,11 @@ export function deliveryFeeFor(
 export function deliveryFeeLabel(
   subtotal: number,
   mode: DeliveryMode,
-  settings: DeliverySettings = loadDeliverySettings()
+  settings: DeliverySettings = loadDeliverySettings(),
+  deliveryType: DeliveryType = "programada"
 ): string {
   if (mode === "retirada") return "Retirada no local";
+  if (deliveryType === "imediata") return formatBRL(settings.expressDeliveryFee);
   if (subtotal >= settings.freeDeliveryThreshold) return "Grátis";
   if (!settings.deliveryFeeConfirmed) return "A confirmar";
   return formatBRL(settings.deliveryFee);

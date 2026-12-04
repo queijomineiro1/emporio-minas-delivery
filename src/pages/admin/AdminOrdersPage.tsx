@@ -790,6 +790,22 @@ export default function AdminOrdersPage() {
                     {deliveryDetail.address.street}, {deliveryDetail.address.number}
                     {deliveryDetail.address.complement ? ` - ${deliveryDetail.address.complement}` : ""}, {deliveryDetail.address.neighborhood}, {deliveryDetail.address.city}/{deliveryDetail.address.state} - CEP {deliveryDetail.address.cep}
                   </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {deliveryDetail.deliveryType === "imediata"
+                      ? "Entrega imediata (taxa cheia)"
+                      : "Entrega programada (lote, taxa promocional)"}
+                  </p>
+                </div>
+              )}
+              {deliveryDetail.mode === "retirada" && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wider">Loja de retirada</p>
+                  <p className="text-sm font-medium">
+                    {deliveryDetail.pickupStoreName || "Retirada no local"}
+                  </p>
+                  {deliveryDetail.pickupStoreAddress && (
+                    <p className="text-sm">{deliveryDetail.pickupStoreAddress}</p>
+                  )}
                 </div>
               )}
               {deliveryDetail.scheduledAt && (

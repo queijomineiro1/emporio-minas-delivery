@@ -15,7 +15,7 @@ import { lineUnitPrice } from "@/lib/addons";
 
 export default function DeliverySideCart() {
   const { items, subtotal, discount, updateQuantity, removeItem } = useCart();
-  const { mode, settings } = useDelivery();
+  const { mode, settings, pickupStore } = useDelivery();
   const navigate = useNavigate();
   const [showTime, setShowTime] = useState(false);
 
@@ -50,7 +50,7 @@ export default function DeliverySideCart() {
               Tempo estimado:{" "}
               {estimatedMinutes > 0 ? `${estimatedMinutes} min` : "A confirmar"}
               {mode === "retirada"
-                ? ` · Retirada em ${settings.pickupAddressLabel}`
+                ? ` · Retirada em ${pickupStore?.name || settings.pickupAddressLabel}`
                 : " · Entrega em Brasília"}
             </p>
           )}
@@ -166,6 +166,12 @@ export default function DeliverySideCart() {
             <span>Total</span>
             <span>{formatBRL(total)}</span>
           </div>
+          {items.length > 0 && mode === "entrega" && (
+            <p className="text-[11px] text-[#786C60]">
+              Taxa promocional (lote). A entrega imediata pode ser
+              escolhida no checkout.
+            </p>
+          )}
           <Button
             onClick={() => navigate("/delivery/checkout")}
             disabled={items.length === 0}

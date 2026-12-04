@@ -16,7 +16,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import {
+  activePickupStores,
+  composeStoreAddress,
   formatBRL,
+  formatPhoneDisplay,
   isStoreOpenNow,
   todayHoursLabel,
   whatsappDigits,
@@ -69,7 +72,7 @@ export default function StoreCard() {
               <span className="text-[#D9CFC0]">|</span>
               <Truck size={13} className="text-[#C98D1B] shrink-0" />
               <span>
-                Taxa de entrega{" "}
+                Taxa de entrega a partir de{" "}
                 <strong className="text-[#1A1613]">
                   {formatBRL(settings.deliveryFee)}
                 </strong>
@@ -162,9 +165,25 @@ export default function StoreCard() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60] flex items-center gap-1.5">
-                <MapPin size={13} /> Endereço de retirada
+                <MapPin size={13} /> Lojas de retirada
               </p>
-              <p className="mt-1 text-[#1A1613]">{settings.pickupAddress}</p>
+              {activePickupStores(settings).length > 0 ? (
+                <div className="mt-2 space-y-2">
+                  {activePickupStores(settings).map((store) => (
+                    <div key={store.id}>
+                      <p className="text-[#1A1613] font-medium">{store.name}</p>
+                      <p className="text-[#1A1613]">{composeStoreAddress(store)}</p>
+                      {store.whatsapp && (
+                        <p className="text-xs text-[#786C60]">
+                          WhatsApp {formatPhoneDisplay(store.whatsapp)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[#1A1613]">{settings.pickupAddress}</p>
+              )}
             </div>
             <div className="flex justify-end">
               <Button variant="outline" onClick={() => setInfoOpen(false)}>

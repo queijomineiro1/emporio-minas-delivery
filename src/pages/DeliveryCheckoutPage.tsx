@@ -12,9 +12,13 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { maskPhone, maskCep } from "@/lib/masks";
 import {
+  composeStoreAddress,
+  deliveryEstimateLabel,
   deliveryFeeFor,
   deliveryFeeLabel,
   formatBRL,
+  formatPhoneDisplay,
+  type DeliveryType,
 } from "@/config/delivery";
 import {
   findLastDeliveryOrderByPhone,
@@ -27,6 +31,7 @@ import {
   type DeliveryPaymentMethod,
 } from "@/lib/deliveryOrder";
 import { lineUnitPrice } from "@/lib/addons";
+import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
 
 const STATES = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
@@ -47,7 +52,11 @@ const DeliveryCheckoutPage = () => {
     appliedCoupon, couponLoading, applyCoupon, removeCoupon,
     clearCart, updateQuantity, removeItem,
   } = useCart();
-  const { mode, settings } = useDelivery();
+  const { mode, settings, pickupStore } = useDelivery();
+
+  // Tipo da entrega (só na entrega): programada (lote, taxa
+  // promocional) ou imediata (taxa cheia). Padrão: programada.
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>("programada");
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -112,7 +121,7 @@ const DeliveryCheckoutPage = () => {
     });
   };
 
-  const deliveryFee = deliveryFeeFor(subtotal, mode, settings);
+  const deliveryFee = deliveryFeeFor(subtotal, mode, settings, deliveryType);
   const total = Math.max(subtotal + deliveryFee - discount, 0);
 
   useEffect(() => {
@@ -207,6 +216,12 @@ const DeliveryCheckoutPage = () => {
       customerName: name.trim(),
       customerPhone: phone.trim(),
       mode,
+      pickupStoreId: mode === "retirada" ? pickupStore?.id : undefined,
+      pickupStoreName: mode === "retirada" ? pickupStore?.name : undefined,
+      pickupStoreAddress:
+        mode === "retirada" && pickupStore ? composeStoreAddress(pickupStore) : undefined,
+      pickupStoreWhatsapp: mode === "retirada" ? pickupStore?.whatsapp : undefined,
+      deliveryType: mode === "entrega" ? deliveryType : undefined,
       address: mode === "entrega" ? { ...address, cep: address.cep.trim() } : null,
       subtotal,
       deliveryFee,
@@ -266,8 +281,78 @@ const DeliveryCheckoutPage = () => {
                     ? ` ${settings.pickupAddressLabel}`
                     : ` ${settings.deliveryAreaLabel}`}
                 </p>
-                {mode === "retirada" && settings.pickupAddress && (
-                  <p className="text-xs text-muted-foreground mt-1">{settings.pickupAddress}</p>
+                {/* Retirada: escolha da loja (as 3 ativas). Sem loja
+                    ativa, cai no endereço único antigo. */}
+                {mode === "retirada" && (
+                  <div className="mt-4">
+                    {pickupStore ? (
+                      <PickupStoreSelector />
+                    ) : (
+                      settings.pickupAddress && (
+                        <p className="text-xs text-muted-foreground mt-1">{settings.pickupAddress}</p>
+                      )
+                    )}
+                  </div>
+                )}
+                {/* Entrega: programada (lote, taxa promocional) ou
+                    imediata (taxa cheia). O prazo da programada
+                    depende do corte do lote (padrão: 12h). */}
+                {mode === "entrega" && (
+                  <div className="mt-4 space-y-2" role="radiogroup" aria-label="Tipo de entrega">
+                    {(
+                      [
+                        {
+                          id: "programada" as DeliveryType,
+                          title: "Entrega programada",
+                          hint: "No lote do motoboy, com a taxa promocional.",
+                        },
+                        {
+                          id: "imediata" as DeliveryType,
+                          title: "Entrega imediata",
+                          hint: "O motoboy busca só o seu pedido, a qualquer hora.",
+                        },
+                      ]
+                    ).map((option) => {
+                      const fee = deliveryFeeFor(subtotal, "entrega", settings, option.id);
+                      return (
+                        <label
+                          key={option.id}
+                          className={`flex items-start gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
+                            deliveryType === option.id
+                              ? "border-[#C98D1B] bg-[#C98D1B]/10"
+                              : "border-border hover:border-[#D9CFC0]"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="delivery-type"
+                            value={option.id}
+                            checked={deliveryType === option.id}
+                            onChange={() => setDeliveryType(option.id)}
+                            className="mt-1 h-4 w-4 accent-[#C98D1B]"
+                          />
+                          <span className="flex-1">
+                            <span className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+                              {option.title}
+                              <span>
+                                {fee === 0 ? "Grátis" : formatBRL(fee)}
+                              </span>
+                            </span>
+                            <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                            <span className="block text-xs font-medium text-[#2E7D32] mt-0.5">
+                              {deliveryEstimateLabel(settings, option.id, new Date(), schedule)}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {!settings.expressDeliveryFeeConfirmed && (
+                      <p className="text-xs text-muted-foreground">
+                        A taxa da entrega imediata ainda é um valor
+                        provisório, a confirmar com a loja.
+                      </p>
+                    )}
+                  </div>
                 )}
               </section>
 
@@ -336,10 +421,27 @@ const DeliveryCheckoutPage = () => {
               {mode === "retirada" && (
                 <section className="bg-background rounded-2xl p-5 md:p-6 shadow-sm space-y-2">
                   <h2 className="font-serif-display text-lg text-foreground">Endereço de retirada</h2>
-                  <p className="flex items-start gap-2 text-sm text-foreground">
-                    <Store size={16} className="mt-0.5 shrink-0" />
-                    {settings.pickupAddress}
-                  </p>
+                  {pickupStore ? (
+                    <>
+                      <p className="flex items-start gap-2 text-sm font-semibold text-foreground">
+                        <Store size={16} className="mt-0.5 shrink-0" />
+                        {pickupStore.name}
+                      </p>
+                      <p className="text-sm text-foreground pl-6">
+                        {composeStoreAddress(pickupStore)}
+                      </p>
+                      {pickupStore.whatsapp && (
+                        <p className="text-sm text-[#2E7D32]">
+                          WhatsApp da loja: {formatPhoneDisplay(pickupStore.whatsapp)}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="flex items-start gap-2 text-sm text-foreground">
+                      <Store size={16} className="mt-0.5 shrink-0" />
+                      {settings.pickupAddress}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     Retire seu pedido no balcão da loja. Leve o código do
                     pedido, que aparece na próxima tela.
@@ -649,7 +751,7 @@ const DeliveryCheckoutPage = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Taxa de entrega</span>
-                    <span>{deliveryFeeLabel(subtotal, mode, settings)}</span>
+                    <span>{deliveryFeeLabel(subtotal, mode, settings, deliveryType)}</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between">

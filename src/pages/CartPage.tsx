@@ -15,6 +15,7 @@ import { deliveryFeeFor, deliveryFeeLabel, formatBRL } from "@/config/delivery";
 import { lineUnitPrice } from "@/lib/addons";
 import type { SelectedAddon } from "@/types";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
+import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -286,6 +287,12 @@ const CartPage = () => {
             <div className="mb-5">
               <DeliveryModeToggle variant="full" />
             </div>
+            {/* Retirada: escolha da loja (as 3 ativas), já no carrinho. */}
+            {mode === "retirada" && (
+              <div className="mb-5">
+                <PickupStoreSelector />
+              </div>
+            )}
             <div className="space-y-3 font-sans-body text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">
@@ -305,6 +312,12 @@ const CartPage = () => {
                   )}
                 </span>
               </div>
+              {mode === "entrega" && (
+                <p className="text-xs text-muted-foreground -mt-1">
+                  Taxa promocional (lote). A entrega imediata pode ser
+                  escolhida no checkout.
+                </p>
+              )}
               {discount > 0 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Desconto</span>

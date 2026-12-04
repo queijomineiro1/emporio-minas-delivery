@@ -89,7 +89,11 @@ export function unifyDeliveryOrder(o: DeliveryOrder): UnifiedOrder {
   const originKey: DeliveryOrderOrigin = o.origin || "catalogo";
   const addressText =
     o.mode === "retirada"
-      ? "Retirada no local"
+      ? o.pickupStoreName
+        ? `Retirada — ${o.pickupStoreName}${
+            o.pickupStoreAddress ? `: ${o.pickupStoreAddress}` : ""
+          }`
+        : "Retirada no local"
       : o.address
         ? `${o.address.street}, ${o.address.number}${
             o.address.complement ? ` - ${o.address.complement}` : ""

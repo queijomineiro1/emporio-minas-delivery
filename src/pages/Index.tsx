@@ -20,6 +20,8 @@ import StoreCard from "@/components/StoreCard";
 import OffersPopup from "@/components/OffersPopup";
 import DeliverySideCart from "@/components/DeliverySideCart";
 import DeliveryLoadingScreen from "@/components/DeliveryLoadingScreen";
+import CutoffNotice from "@/components/delivery/CutoffNotice";
+import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
@@ -29,7 +31,7 @@ import type { Product } from "@/types";
 
 const Index = () => {
   const { cartCount, cartBounce } = useCart();
-  const { settings } = useDelivery();
+  const { settings, mode } = useDelivery();
   // Categoria selecionada no cardápio, compartilhada entre os cards
   // de categorias e a lista de produtos (tudo na mesma página).
   const [selectedCategory, setSelectedCategory] = useState("todas");
@@ -58,6 +60,19 @@ const Index = () => {
         {/* 2.1. Cartão da loja: logo, nome, Aberto/Fechado, cidade,
             taxa, Mais informações, estrelas e WhatsApp */}
         <StoreCard />
+
+        {/* 2.2. Aviso vermelho de corte do lote (pedidos até as 12h
+            entram no lote do dia; depois, só na manhã seguinte).
+            Editável no painel (Definições > Opções de Entrega). */}
+        <CutoffNotice />
+
+        {/* 2.3. Escolha da loja de retirada, quando o modo é
+            Retirada: as 3 lojas ativas como cartões. */}
+        {mode === "retirada" && (
+          <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 mt-6">
+            <PickupStoreSelector />
+          </div>
+        )}
 
         {/* 3. Categories: Descubra nossos sabores (filtra o cardápio).
             Oculto por padrão; volta na aba Vitrine das Definições. */}

@@ -87,11 +87,23 @@ const DeliverySuccessPage = () => {
                 </p>
                 <p className="text-sm text-[#4A4036]">
                   {order.mode === "retirada"
-                    ? settings.pickupAddressLabel
+                    ? order.pickupStoreName
+                      ? `Retirada em ${order.pickupStoreName}`
+                      : settings.pickupAddressLabel
                     : `${order.address?.street}, ${order.address?.number}, ${order.address?.neighborhood}, ${order.address?.city}/${order.address?.state}`}
                 </p>
-                {order.mode === "retirada" && settings.pickupAddress && (
-                  <p className="text-sm text-[#4A4036]">{settings.pickupAddress}</p>
+                {order.mode === "retirada" &&
+                  (order.pickupStoreAddress || settings.pickupAddress) && (
+                    <p className="text-sm text-[#4A4036]">
+                      {order.pickupStoreAddress || settings.pickupAddress}
+                    </p>
+                  )}
+                {order.mode === "entrega" && order.deliveryType && (
+                  <p className="text-sm text-[#4A4036]">
+                    {order.deliveryType === "imediata"
+                      ? "Entrega imediata (taxa cheia)"
+                      : "Entrega programada (lote, taxa promocional)"}
+                  </p>
                 )}
                 {order.scheduledAt && (
                   <p className="text-sm text-[#4A4036]">

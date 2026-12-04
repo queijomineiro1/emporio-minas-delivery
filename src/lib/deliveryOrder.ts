@@ -1,4 +1,10 @@
-import { formatBRL, loadDeliverySettings, type DeliveryMode } from "@/config/delivery";
+import {
+  formatBRL,
+  formatPhoneDisplay,
+  loadDeliverySettings,
+  type DeliveryMode,
+  type DeliveryType,
+} from "@/config/delivery";
 
 export type DeliveryPaymentMethod = "dinheiro" | "cartao_maquininha" | "online";
 
@@ -92,7 +98,6 @@ export function normalizeDeliveryOrderStatus(status: unknown): DeliveryOrderStat
 }
 
 export type DeliveryOrderOrigin = "catalogo" | "painel" | "whatsapp";
-
 export const DELIVERY_ORDER_ORIGINS: Array<{ value: DeliveryOrderOrigin; label: string }> = [
   { value: "catalogo", label: "Catálogo" },
   { value: "painel", label: "Painel Lojista" },
@@ -117,6 +122,15 @@ export interface DeliveryOrder {
   customerName: string;
   customerPhone: string;
   mode: DeliveryMode;
+  /** Loja de retirada escolhida (só na retirada). Pedidos antigos
+   *  não têm o campo: o painel mostra o endereço único da época. */
+  pickupStoreId?: string;
+  pickupStoreName?: string;
+  pickupStoreAddress?: string;
+  pickupStoreWhatsapp?: string;
+  /** Tipo da entrega (só na entrega). Pedidos antigos são
+   *  "programada" (o único tipo que existia). */
+  deliveryType?: DeliveryType;
   address: DeliveryAddress | null;
   subtotal: number;
   deliveryFee: number;
@@ -189,15 +203,31 @@ export function buildDeliveryOrderText(order: DeliveryOrder): string {
   lines.push(`Pedido ${order.code} - Empório Minas Delivery`);
   lines.push(`Status: ${order.status}`);
   lines.push(`Cliente: ${order.customerName} - ${order.customerPhone}`);
-  lines.push(
-    order.mode === "retirada"
-      ? "Retirada no local"
-      : `Entrega: ${order.address?.street}, ${order.address?.number}${
-          order.address?.complement ? ` - ${order.address.complement}` : ""
-        }${
-          order.address?.referencePoint ? ` (Ref.: ${order.address.referencePoint})` : ""
-        }, ${order.address?.neighborhood}, ${order.address?.city}/${order.address?.state} - CEP ${order.address?.cep}`
-  );
+  if (order.mode === "retirada") {
+    // Loja escolhida; pedidos antigos (sem loja) caem no endereço único da época.
+    const storeText = order.pickupStoreName
+      ? `Retirada em ${order.pickupStoreName}${
+          order.pickupStoreAddress ? `: ${order.pickupStoreAddress}` : ""
+        }`
+      : "Retirada no local";
+    lines.push(storeText);
+    if (order.pickupStoreWhatsapp) {
+      lines.push(`WhatsApp da loja: ${formatPhoneDisplay(order.pickupStoreWhatsapp)}`);
+    }
+  } else {
+    lines.push(
+      order.deliveryType === "imediata"
+        ? "Entrega imediata (taxa cheia)"
+        : "Entrega programada (lote, taxa promocional)"
+    );
+    lines.push(
+      `Entrega: ${order.address?.street}, ${order.address?.number}${
+        order.address?.complement ? ` - ${order.address.complement}` : ""
+      }${
+        order.address?.referencePoint ? ` (Ref.: ${order.address.referencePoint})` : ""
+      }, ${order.address?.neighborhood}, ${order.address?.city}/${order.address?.state} - CEP ${order.address?.cep}`
+    );
+  }
   if (order.scheduledAt) {
     lines.push(`Agendado para: ${new Date(order.scheduledAt).toLocaleString("pt-BR")}`);
   }
@@ -253,10 +283,17 @@ export function loadDeliveryOrders(): DeliveryOrder[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as DeliveryOrder[];
     if (!Array.isArray(parsed)) return [];
-    // Migra status antigos para os status atuais do painel.
+    // Migra status antigos para os status atuais do painel, e
+    // pedidos de entrega antigos (sem tipo) para "programada".
     return parsed.map((o) => ({
       ...o,
       status: normalizeDeliveryOrderStatus(o.status),
+      deliveryType:
+        o.mode === "entrega"
+          ? o.deliveryType === "imediata"
+            ? "imediata"
+            : "programada"
+          : o.deliveryType,
     }));
   } catch {
     return [];
