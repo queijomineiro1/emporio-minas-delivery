@@ -567,3 +567,14 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   "Fechado agora". Sem nenhuma loja ativa, o selo volta ao
   horário global. A aba Horário do painel continua existindo,
   mas não move mais o selo nem trava pedidos.
+
+## Re-disparo da publicação (04/12/2026)
+
+O run #41 do workflow Preview (Pages) falhou na etapa "Deploy to
+GitHub Pages" com o erro genérico "Deployment failed, try again
+later.". O build passou e o artefato subiu; só a publicação falhou,
+no lado do GitHub (erro transitório, mesmo padrão do run #16). A
+prévia continuou na versão dos horários (deploy #40). Este commit,
+só de documentação, re-dispara a publicação com um push novo — nunca
+fazer re-run de um run falhado deste workflow, porque o re-run
+duplica o artefato.
