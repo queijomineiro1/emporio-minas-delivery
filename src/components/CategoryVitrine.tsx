@@ -1,11 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import ProductCard from "./ProductCard";
-import AddToCartModal from "./AddToCartModal";
 import SectionTitle from "./SectionTitle";
 import { useProductsByCategory } from "@/hooks/useProducts";
 import { useCart } from "@/contexts/CartContext";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { flyToCart } from "@/lib/flyToCart";
 import type { Product } from "@/types";
 
@@ -22,18 +23,36 @@ interface CategoryVitrineProps {
 const CategoryVitrine = ({ categorySlug, title, subtitle, highlight, onAddToCart, onRemoveFromCart, maxProducts = 8 }: CategoryVitrineProps) => {
   const { data: products = [] } = useProductsByCategory(categorySlug);
   const { addItem } = useCart();
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
+  const { toast } = useToast();
+  const navigate = useNavigate();
   const displayProducts = products.slice(0, maxProducts);
 
+  // Adicionar sem segundo modal de confirmação: a confirmação é um
+  // toast com o botão "Ir para o carrinho" (mesmo padrão do cardápio
+  // em ProductGrid). O AddToCartModal foi removido do projeto.
   const handleAdd = useCallback(
     (product: Product, cardRef: React.RefObject<HTMLDivElement>) => {
       flyToCart(cardRef, () => {
         addItem(product);
-        setModalProduct(product);
         onAddToCart?.();
+        toast({
+          title: "Produto adicionado!",
+          description: product.name,
+          action: (
+            <ToastAction
+              altText="Ir para o carrinho"
+              onClick={() => {
+                navigate("/carrinho");
+                window.scrollTo(0, 0);
+              }}
+            >
+              Ir para o carrinho
+            </ToastAction>
+          ),
+        });
       });
     },
-    [addItem, onAddToCart]
+    [addItem, onAddToCart, toast, navigate]
   );
 
   if (displayProducts.length === 0) return null;
@@ -61,7 +80,6 @@ const CategoryVitrine = ({ categorySlug, title, subtitle, highlight, onAddToCart
           ))}
         </div>
       </div>
-      <AddToCartModal open={!!modalProduct} onOpenChange={(o) => !o && setModalProduct(null)} product={modalProduct} />
     </section>
   );
 };

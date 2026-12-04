@@ -1,14 +1,15 @@
 import { useState, useCallback, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { useProductBySlug, useProductsByCategory, useProducts } from "@/hooks/useProducts";
 import { useCart } from "@/contexts/CartContext";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { getProductExtra } from "@/data/productDetails";
 import { flyToCart } from "@/lib/flyToCart";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ProductCard from "@/components/ProductCard";
-import AddToCartModal from "@/components/AddToCartModal";
 import ProductHero from "@/components/product/ProductHero";
 import StorytellingBlock from "@/components/product/StorytellingBlock";
 import ProductDetailsGrid from "@/components/product/ProductDetailsGrid";
@@ -34,10 +35,32 @@ const ProductDetail = () => {
   const { data: allProductsResult } = useProducts();
   const allProducts = allProductsResult?.data || [];
   const { cartCount, cartBounce, addItem } = useCart();
+  const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [qty, setQty] = useState(1);
   const [observation, setObservation] = useState("");
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
+
+  // Adicionar fecha só o modal do produto: sem segundo modal de
+  // confirmação. A confirmação é um toast com o botão "Ir para o
+  // carrinho" (mesmo padrão do cardápio em ProductGrid).
+  const showAddedToast = useCallback((p: Product) => {
+    toast({
+      title: "Produto adicionado!",
+      description: p.name,
+      action: (
+        <ToastAction
+          altText="Ir para o carrinho"
+          onClick={() => {
+            navigate("/carrinho");
+            window.scrollTo(0, 0);
+          }}
+        >
+          Ir para o carrinho
+        </ToastAction>
+      ),
+    });
+  }, [toast, navigate]);
 
   const pageContent: PageContent | null = useMemo(() => {
     if (!product?.page_content || Object.keys(product.page_content).length === 0) return null;
@@ -139,9 +162,9 @@ const ProductDetail = () => {
   const handleAddToCart = useCallback(() => {
     if (product) {
       addItem(product, qty, observation);
-      setModalProduct(product);
+      showAddedToast(product);
     }
-  }, [product, qty, observation, addItem]);
+  }, [product, qty, observation, addItem, showAddedToast]);
 
   const relatedProducts = useMemo(() => {
     const slugs = pageContent?.recommendations?.product_slugs;
@@ -155,18 +178,18 @@ const ProductDetail = () => {
     (p: Product, cardRef: React.RefObject<HTMLDivElement>) => {
       flyToCart(cardRef, () => {
         addItem(p);
-        setModalProduct(p);
+        showAddedToast(p);
       });
     },
-    [addItem]
+    [addItem, showAddedToast]
   );
 
   const handleUpsellAdd = useCallback(
     (p: Product) => {
       addItem(p);
-      setModalProduct(p);
+      showAddedToast(p);
     },
-    [addItem]
+    [addItem, showAddedToast]
   );
 
   if (isLoading) {
@@ -271,7 +294,6 @@ const ProductDetail = () => {
       )}
 
       <Footer />
-      <AddToCartModal open={!!modalProduct} onOpenChange={(o) => !o && setModalProduct(null)} product={modalProduct} observation={observation} />
     </div>
   );
 };

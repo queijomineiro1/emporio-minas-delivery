@@ -1,12 +1,13 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Search, SlidersHorizontal, Grid3X3, List, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PageSEO from "@/components/PageSEO";
 import ProductCard from "@/components/ProductCard";
-import AddToCartModal from "@/components/AddToCartModal";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { useCart } from "@/contexts/CartContext";
 import { flyToCart } from "@/lib/flyToCart";
 import { useProducts, useCategories } from "@/hooks/useProducts";
@@ -35,7 +36,8 @@ const PRODUCTS_PER_PAGE = 12;
 const ShopPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { cartCount, cartBounce, addItem } = useCart();
-  const [modalProduct, setModalProduct] = useState<Product | null>(null);
+  const { toast } = useToast();
+  const navigate = useNavigate();
   const { data: result } = useProducts({ perPage: 200 });
   const { data: dbCategories = [] } = useCategories();
   const allProducts = result?.data ?? [];
@@ -120,14 +122,31 @@ const ShopPage = () => {
 
   const visibleProducts = filtered.slice(0, visibleCount);
 
+  // Adicionar sem segundo modal de confirmação: a confirmação é um
+  // toast com o botão "Ir para o carrinho" (mesmo padrão do cardápio
+  // em ProductGrid). O AddToCartModal foi removido do projeto.
   const handleAdd = useCallback(
     (product: Product, cardRef: React.RefObject<HTMLDivElement>) => {
       flyToCart(cardRef, () => {
         addItem(product);
-        setModalProduct(product);
+        toast({
+          title: "Produto adicionado!",
+          description: product.name,
+          action: (
+            <ToastAction
+              altText="Ir para o carrinho"
+              onClick={() => {
+                navigate("/carrinho");
+                window.scrollTo(0, 0);
+              }}
+            >
+              Ir para o carrinho
+            </ToastAction>
+          ),
+        });
       });
     },
-    [addItem]
+    [addItem, toast, navigate]
   );
 
   const FilterContent = () => (
@@ -337,7 +356,6 @@ const ShopPage = () => {
       </main>
 
       <Footer />
-      <AddToCartModal open={!!modalProduct} onOpenChange={(o) => !o && setModalProduct(null)} product={modalProduct} />
     </div>
   );
 };
