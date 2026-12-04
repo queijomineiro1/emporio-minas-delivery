@@ -87,8 +87,14 @@
     @apply border-border;
   }
 
+  /* overflow-x: clip (e NÃO hidden): hidden no html/body transforma
+     o body num contêiner de rolagem e QUEBRA position: sticky no
+     Chrome — era por isso que o "Seu Pedido" da vitrine e o "Resumo
+     do pedido" do checkout sumiam ao rolar a página. clip corta o
+     excesso horizontal sem criar contêiner de rolagem, então o
+     sticky continua funcionando. Não voltar para hidden. */
   html, body {
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100%;
   }
 

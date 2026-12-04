@@ -82,6 +82,19 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
     product.description && product.description !== product.name
       ? product.description
       : null;
+  // Descrições vindas do cadastro usam **negrito** (markdown), mas o
+  // modal exibe texto puro: renderiza o negrito e some com os
+  // asteriscos literais, sem mudar o texto em si.
+  const renderDescription = (text: string) =>
+    text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+      part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+        <strong key={i} className="font-semibold text-[#1A1613]">
+          {part.slice(2, -2)}
+        </strong>
+      ) : (
+        <span key={i}>{part.replace(/\*\*/g, "")}</span>
+      ),
+    );
   // Adicionais configurados no cadastro do produto (page_content).
   // Sem grupos configurados, esta seção não aparece.
   const addonGroups = getProductAddonGroups(product);
@@ -143,7 +156,7 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
           )}
 
           {description && (
-            <p className="text-sm text-[#52463C] leading-relaxed break-words">{description}</p>
+            <p className="text-sm text-[#52463C] leading-relaxed break-words">{renderDescription(description)}</p>
           )}
 
           {/* Preço */}

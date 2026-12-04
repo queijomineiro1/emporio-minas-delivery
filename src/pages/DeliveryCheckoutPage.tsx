@@ -455,8 +455,12 @@ const DeliveryCheckoutPage = () => {
               </section>
             </div>
 
-            {/* Resumo */}
-            <aside className="lg:sticky lg:top-24">
+            {/* Resumo: aside sticky (o grid estica o item até a altura
+                da coluna do formulário, então ele tem onde deslizar).
+                O max-h com rolagem interna é só uma trava: se o resumo
+                ficar mais alto que a tela, o botão Confirmar continua
+                alcançável em vez de ficar preso fora da vista. */}
+            <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
               <div className="bg-background rounded-2xl p-6 shadow-sm">
                 <h2 className="font-serif-display text-lg text-foreground mb-4">Resumo do pedido</h2>
                 <div className="space-y-4 mb-5">
