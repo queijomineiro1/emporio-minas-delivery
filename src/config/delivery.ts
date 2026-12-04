@@ -1020,18 +1020,23 @@ export function deliveryFeeFor(
   return settings.deliveryFee;
 }
 
-/** Rótulo da taxa na interface. */
+/**
+ * Rótulo da taxa na interface. Sempre mostra o valor realmente
+ * cobrado (o mesmo de `deliveryFeeFor`): o cliente paga o valor
+ * exibido, então o rótulo nunca diz "A confirmar" — a flag
+ * `deliveryFeeConfirmed` só controla o aviso interno no painel,
+ * não o que o cliente vê nem o que é cobrado.
+ */
 export function deliveryFeeLabel(
   subtotal: number,
   mode: DeliveryMode,
   settings: DeliverySettings = loadDeliverySettings(),
   deliveryType: DeliveryType = "programada"
 ): string {
-  if (mode === "retirada") return "Retirada no local";
-  if (deliveryType === "imediata") return formatBRL(settings.expressDeliveryFee);
-  if (settings.freeDeliveryEnabled && subtotal >= settings.freeDeliveryThreshold) return "Grátis";
-  if (!settings.deliveryFeeConfirmed) return "A confirmar";
-  return formatBRL(settings.deliveryFee);
+  if (mode === "retirada") return formatBRL(0);
+  const fee = deliveryFeeFor(subtotal, mode, settings, deliveryType);
+  if (fee === 0) return "Grátis";
+  return formatBRL(fee);
 }
 
 /** A loja está aberta agora? Usa o horário do dia (aba Horário das

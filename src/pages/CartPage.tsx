@@ -305,8 +305,6 @@ const CartPage = () => {
                 <span className="text-foreground text-right">
                   {deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
                     <span className="text-accent font-medium">Grátis</span>
-                  ) : deliveryFeeLabel(subtotal, mode, settings) === "A confirmar" ? (
-                    <span className="text-muted-foreground text-xs italic">A confirmar</span>
                   ) : (
                     formatPrice(deliveryFee)
                   )}
