@@ -472,3 +472,37 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   WhatsApp traz o status real do pedido (dinâmico). Pedidos
   salvos antigos com "Aceito" continuam "Aceito" — nenhuma
   migração de dados.
+
+## Limpeza de textos internos e restos do e-commerce (04/12/2026)
+- Textos internos removidos da aplicação (vitrine + painel):
+  Definições sem "salvo neste navegador", "valores fictícios a
+  confirmar", "confirmar com a cliente" e "como aparece"; as taxas
+  R$ 10,00 / R$ 25,00 continuam como valores no painel, só sem o
+  rótulo de fictício. Os checkboxes "taxa confirmada com a
+  cliente" e os avisos âmbar ligados a eles foram removidos, junto
+  com as flags `deliveryFeeConfirmed` /
+  `expressDeliveryFeeConfirmed` do código. O checkout não mostra
+  mais o aviso de "valor provisório" da taxa imediata. Notas de
+  Dashboard, Relatórios, Ver Pedidos, Cupons e da tela de sucesso
+  reescritas de forma neutra, sem vocabulário de desenvolvimento.
+- Lojas: WhatsApp da SQSW 105 agora é (61) 99136-3395 (com o 9).
+  Os 3 WhatsApps aparecem com máscara (61) 99999-9999 na aba
+  Lojas e já apareciam mascarados nos cartões de retirada, no
+  checkout e no modal "Mais informações".
+- Tela de carregamento: novo campo "Tempo mínimo da tela de
+  carregamento" em Definições > Vitrine (0 a 5 s, padrão 2 s). A
+  tela fica visível por pelo menos esse tempo, mesmo que os
+  produtos carreguem mais rápido.
+- Lista de produtos: sem "Visualizar na loja" e sem "Gerar com
+  IA". As ações da linha agora são só dois ícones: lápis (editar)
+  e lixeira (excluir), sem menu de três pontos. O botão "Gerar
+  com IA" em lote também saiu.
+- Formulário de produto: removidas as abas Marketplace, Página do
+  produto e SEO e a aba Entrega (dimensões e peso de envio,
+  classe de frete, frete especial e observações logísticas).
+  Removidos o campo SKU (só do formulário; a coluna e os dados
+  no banco ficam), o código de barras/GTIN e o "Produto virtual".
+  O campo "Peso/volume" da aba Geral continua — é o "620g" que
+  aparece no cartão da vitrine. Os arquivos das abas removidas
+  (ShippingTab, SeoTab, ProductPageTab, MarketplacesTab,
+  ProductPagePreview) ficaram órfãos no repositório, sem uso.

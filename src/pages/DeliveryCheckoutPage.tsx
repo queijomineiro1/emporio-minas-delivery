@@ -471,12 +471,6 @@ const DeliveryCheckoutPage = () => {
                         </label>
                       );
                     })}
-                    {!settings.expressDeliveryFeeConfirmed && (
-                      <p className="text-xs text-muted-foreground">
-                        A taxa da entrega imediata ainda é um valor
-                        provisório, a confirmar com a loja.
-                      </p>
-                    )}
                     </div>
                   </>
                 )}

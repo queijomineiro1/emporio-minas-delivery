@@ -302,10 +302,6 @@ export function GeneralTab({ form, onChange, errors }: Props) {
           <Checkbox checked={form.artisanal_seal} onCheckedChange={(v) => onChange({ artisanal_seal: !!v })} />
           <div><span className="text-sm font-medium">Selo artesanal</span><p className="text-xs text-muted-foreground">Produção mineira certificada</p></div>
         </label>
-        <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg hover:bg-muted/50 transition-colors">
-          <Checkbox checked={form.is_virtual} onCheckedChange={(v) => onChange({ is_virtual: !!v })} />
-          <div><span className="text-sm font-medium">Produto virtual</span><p className="text-xs text-muted-foreground">Sem entrega física</p></div>
-        </label>
       </div>
 
       {/* Extras colapsáveis */}
@@ -317,10 +313,6 @@ export function GeneralTab({ form, onChange, errors }: Props) {
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-4 pt-4">
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Código de barras / GTIN</Label>
-              <Input value={form.barcode} onChange={(e) => onChange({ barcode: e.target.value })} placeholder="7891234567890" />
-            </div>
             <div className="space-y-2">
               <Label>Fornecedor</Label>
               <Input value={form.supplier} onChange={(e) => onChange({ supplier: e.target.value })} placeholder="Nome do produtor ou fornecedor" />

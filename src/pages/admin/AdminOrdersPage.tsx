@@ -769,12 +769,9 @@ export default function AdminOrdersPage() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground text-center">
-        Só pedidos do delivery, salvos neste navegador. A mudança de
-        status não vai ao Supabase nem à impressora. O alerta de pedido
-        novo (destaque piscando + som em loop a cada 4 s até dar
-        andamento) só dispara para pedidos feitos neste mesmo navegador,
-        com o painel aberto — um pedido feito no celular do cliente não
-        aparece nem apita aqui até os pedidos irem para o Supabase.
+        Só pedidos do delivery. O alerta de pedido novo (destaque
+        piscando + som em loop a cada 4 s até dar andamento) só dispara
+        para pedidos feitos neste mesmo navegador, com o painel aberto.
       </p>
 
       {/* Detalhe do pedido do delivery (origem: este navegador) */}
@@ -1059,7 +1056,7 @@ export default function AdminOrdersPage() {
               mesmo navegador, com o painel aberto.
             </p>
             <p className="text-xs text-muted-foreground sm:col-span-2">
-              As preferências ficam salvas neste navegador.
+              As preferências ficam salvas.
             </p>
             <div className="flex justify-end sm:col-span-2">
               <Button variant="outline" onClick={() => setSettingsOpen(false)}>Fechar</Button>

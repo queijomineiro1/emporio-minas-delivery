@@ -186,8 +186,8 @@ export default function AdminDashboardPage() {
         </Card>
       </div>
       <p className="text-xs text-muted-foreground">
-        Os pedidos do delivery são os salvos neste navegador; em outro
-        aparelho, os números do delivery podem diferir.
+        Os números do delivery valem para este aparelho; em outro
+        aparelho, podem diferir.
       </p>
     </div>
   );

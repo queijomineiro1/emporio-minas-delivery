@@ -221,7 +221,7 @@ export default function AdminCouponsPage() {
                   <Switch checked={form.single_use} onCheckedChange={(v) => setForm({ ...form, single_use: v })} />
                   Usar apenas uma vez (limita o uso máximo a 1)
                 </label>
-                <p className="text-xs text-muted-foreground">O início fica salvo neste navegador, pois a tabela de cupons não tem coluna de início; a validação do carrinho não muda.</p>
+                <p className="text-xs text-muted-foreground">O início do cupom vale só neste navegador.</p>
                 <Button onClick={handleCreate}><Plus className="h-4 w-4 mr-2" />Criar Cupom</Button>
               </CardContent>
             </Card>

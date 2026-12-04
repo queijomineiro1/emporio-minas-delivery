@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Edit, Trash2, Star, StarOff, Eye, Package, Plus, Filter, ArrowUpDown, MoreHorizontal, CheckCircle2, XCircle, AlertTriangle, Download, FileSpreadsheet, Sparkles, GripVertical } from "lucide-react";
+import { Search, Edit, Trash2, Star, Package, Plus, Filter, ArrowUpDown, CheckCircle2, XCircle, AlertTriangle, Download, GripVertical } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,13 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { createProduct, updateProduct, deleteProduct, deleteProductsBulk, toggleFeatured } from "@/services/adminService";
 import { ProductFormModal } from "@/components/admin/product-form/ProductFormModal";
 import { ProductImportModal } from "@/components/admin/ProductImportModal";
-import { ProductAIGeneratorModal } from "@/components/admin/ProductAIGeneratorModal";
 import { exportProductTemplate } from "@/services/productSpreadsheetService";
 import { type ProductFormData } from "@/components/admin/product-form/types";
 import { defaultPageContent } from "@/components/admin/product-form/page-content-types";
@@ -103,7 +101,6 @@ interface SortableProductRowProps {
   onToggleSelect: (id: number) => void;
   onToggleFeatured: (id: number, current: boolean) => void;
   onEdit: (p: any) => void;
-  onAiGenerate: (p: any) => void;
   onDelete: (id: number, name: string) => void;
   getCategoryName: (slug: string) => string;
 }
@@ -115,7 +112,6 @@ function SortableProductRow({
   onToggleSelect,
   onToggleFeatured,
   onEdit,
-  onAiGenerate,
   onDelete,
   getCategoryName,
 }: SortableProductRowProps) {
@@ -190,11 +186,6 @@ function SortableProductRow({
           <div className="min-w-0">
             <p className="font-medium text-sm text-foreground line-clamp-1">{p.name}</p>
             <div className="flex items-center gap-2 mt-0.5">
-              {p.sku && (
-                <span className="text-[10px] text-muted-foreground font-mono bg-muted px-1 py-0.5 rounded">
-                  {p.sku}
-                </span>
-              )}
               <span className="text-[10px] text-muted-foreground">{p.slug}</span>
               {p.weight && (
                 <span className="text-[10px] text-muted-foreground">Peso/volume: {p.weight}</span>
@@ -272,51 +263,32 @@ function SortableProductRow({
         </Badge>
       </TableCell>
       <TableCell className="text-right">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 opacity-50 group-hover:opacity-100 transition-opacity"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem asChild>
-              <a
-                href={`/produto/${p.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cursor-pointer"
+        <div className="flex items-center justify-end gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => onEdit(p)}
+                className="transition-all hover:scale-110 p-1.5 rounded-lg hover:bg-muted"
+                aria-label={`Editar ${p.name}`}
               >
-                <Eye className="h-3.5 w-3.5 mr-2" />Visualizar na loja
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onEdit(p)} className="cursor-pointer">
-              <Edit className="h-3.5 w-3.5 mr-2" />Editar produto
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onAiGenerate(p)}
-              className="cursor-pointer text-amber-700 dark:text-amber-400 font-medium"
-            >
-              <Sparkles className="h-3.5 w-3.5 mr-2 text-amber-600" />Gerar com IA
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onToggleFeatured(p.id, p.is_featured)}
-              className="cursor-pointer"
-            >
-              <Star className="h-3.5 w-3.5 mr-2" />{p.is_featured ? "Remover destaque" : "Destacar"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => onDelete(p.id, p.name)}
-              className="cursor-pointer text-destructive focus:text-destructive"
-            >
-              <Trash2 className="h-3.5 w-3.5 mr-2" />Excluir
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <Edit className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Editar produto</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => onDelete(p.id, p.name)}
+                className="transition-all hover:scale-110 p-1.5 rounded-lg hover:bg-muted"
+                aria-label={`Excluir ${p.name}`}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Excluir produto</TooltipContent>
+          </Tooltip>
+        </div>
       </TableCell>
     </TableRow>
   );
@@ -329,9 +301,6 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [editProduct, setEditProduct] = useState<any | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [aiModalProduct, setAiModalProduct] = useState<any | null>(null);
-  const [aiModalOpen, setAiModalOpen] = useState(false);
-  const [bulkAiModalOpen, setBulkAiModalOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"order" | "name" | "price" | "stock" | "created">("order");
@@ -646,14 +615,6 @@ export default function AdminProductsPage() {
           <div className="flex items-center gap-2">
             {selectedIds.size > 0 && (
               <>
-                <Button
-                  size="sm"
-                  className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shadow-sm"
-                  onClick={() => setBulkAiModalOpen(true)}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Gerar com IA ({selectedIds.size})
-                </Button>
                 <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={handleBulkDelete} disabled={deleting}>
                   <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                   {deleting ? "Excluindo..." : `Excluir ${selectedIds.size}`}
@@ -731,7 +692,6 @@ export default function AdminProductsPage() {
                       onToggleSelect={toggleSelect}
                       onToggleFeatured={handleToggleFeatured}
                       onEdit={(prod) => { setEditProduct(prod); setEditModalOpen(true); }}
-                      onAiGenerate={(prod) => { setAiModalProduct(prod); setAiModalOpen(true); }}
                       onDelete={handleDelete}
                       getCategoryName={getCategoryName}
                     />
@@ -754,25 +714,6 @@ export default function AdminProductsPage() {
         />
       )}
 
-      {/* AI Generator Modal (Individual or Bulk) */}
-      {(aiModalProduct || bulkAiModalOpen) && (
-        <ProductAIGeneratorModal
-          product={aiModalProduct}
-          products={bulkAiModalOpen ? products.filter((p) => selectedIds.has(p.id)) : undefined}
-          open={aiModalOpen || bulkAiModalOpen}
-          onOpenChange={(v) => {
-            if (!v) {
-              setAiModalOpen(false);
-              setBulkAiModalOpen(false);
-              setAiModalProduct(null);
-            }
-          }}
-          onSuccess={() => {
-            setSelectedIds(new Set());
-            loadData();
-          }}
-        />
-      )}
     </div>
   );
 }

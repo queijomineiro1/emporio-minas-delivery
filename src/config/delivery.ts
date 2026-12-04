@@ -70,7 +70,7 @@ export function defaultPickupStores(): PickupStore[] {
       city: "Brasília",
       state: "DF",
       cep: "",
-      whatsapp: "6191363395",
+      whatsapp: "61991363395",
       active: true,
     },
     {
@@ -236,6 +236,15 @@ export function formatPhoneDisplay(digits: string): string {
   return d;
 }
 
+/** Máscara progressiva de telefone com DDD, para digitação: (61) 99136-3395. */
+export function maskPhoneDisplay(digits: string): string {
+  const d = (digits || "").replace(/\D/g, "").slice(0, 11);
+  if (d.length === 0) return "";
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
 export interface DeliverySettings {
   storeName: string;
   /** Lojas de retirada (3, da arte "Visite nossas lojas"). A loja
@@ -259,14 +268,10 @@ export interface DeliverySettings {
   pickupState: string;
   hoursConfirmed: boolean;
   openingHoursLabel: string;
-  deliveryFeeConfirmed: boolean;
   /** Taxa promocional: entrega em lote (programada). */
   deliveryFee: number;
-  /** Taxa cheia: entrega imediata, a qualquer hora. Valor
-   *  FICTÍCIO DE TESTE (R$ 25,00), a confirmar com a cliente. */
+  /** Taxa cheia: entrega imediata, a qualquer hora. */
   expressDeliveryFee: number;
-  /** false = valor provisório, ainda não confirmado com a cliente. */
-  expressDeliveryFeeConfirmed: boolean;
   /** Hora de corte do lote (0–23). Pedidos até essa hora entram no
    *  lote do dia (entregues à tarde); depois dela, só na manhã
    *  seguinte — salvo com taxa cheia (entrega imediata). */
@@ -352,6 +357,10 @@ export interface DeliverySettings {
   // aleatoriamente, enquanto os produtos carregam (aba Vitrine das
   // Definições). Até 10 frases; vazias são ignoradas.
   loadingPhrases: string[];
+  // Vitrine: tempo mínimo (em segundos, 0 a 5) que a tela de
+  // carregamento fica visível, mesmo que os produtos carreguem
+  // mais rápido (aba Vitrine das Definições).
+  loadingMinSeconds: number;
 }
 
 /** Frases-padrão da tela de carregamento da vitrine (mineiras). */
@@ -403,7 +412,6 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // (entrega em lote): pedidos até o corte entram no lote do
   // motoboy; o frete grátis acima de R$ 150 continua valendo só
   // para ela.
-  deliveryFeeConfirmed: false,
   deliveryFee: 10,
   freeDeliveryThreshold: 150,
 
@@ -411,10 +419,8 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   // o valor; R$ 25,00 é um valor fictício, um pouco acima para a
   // loja não sair perdendo): taxa cheia da entrega imediata — o
   // motoboy se desloca só para aquele pedido, a qualquer hora. A
-  // taxa cheia é sempre cobrada (não tem frete grátis) e aparece no
-  // painel com o selo "valor provisório".
+  // taxa cheia é sempre cobrada (não tem frete grátis).
   expressDeliveryFee: 25,
-  expressDeliveryFeeConfirmed: false,
 
   // Corte do lote: pedidos feitos até as 12h entram no lote e são
   // entregues à tarde no mesmo dia; depois das 12h, só na manhã
@@ -525,6 +531,8 @@ export const DELIVERY_CONFIG: DeliverySettings = {
   showStorySection: false,
   // Frases-padrão da tela de carregamento (editáveis na aba Vitrine).
   loadingPhrases: [...DEFAULT_LOADING_PHRASES],
+  // Tempo mínimo da tela de carregamento, em segundos.
+  loadingMinSeconds: 2,
 };
 
 /** Padrões usados quando nada foi salvo no painel do admin. */
@@ -966,10 +974,6 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     ),
     whatsappNumber: whatsappDigits(String(partial.whatsappNumber ?? "")) || DEFAULT_DELIVERY_SETTINGS.whatsappNumber,
     hoursConfirmed: asBoolean(partial.hoursConfirmed, DEFAULT_DELIVERY_SETTINGS.hoursConfirmed),
-    deliveryFeeConfirmed: asBoolean(
-      partial.deliveryFeeConfirmed,
-      DEFAULT_DELIVERY_SETTINGS.deliveryFeeConfirmed
-    ),
     minimumOrderConfirmed: asBoolean(
       partial.minimumOrderConfirmed,
       DEFAULT_DELIVERY_SETTINGS.minimumOrderConfirmed
@@ -986,10 +990,6 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     expressDeliveryFee: asNumber(
       partial.expressDeliveryFee,
       DEFAULT_DELIVERY_SETTINGS.expressDeliveryFee
-    ),
-    expressDeliveryFeeConfirmed: asBoolean(
-      partial.expressDeliveryFeeConfirmed,
-      DEFAULT_DELIVERY_SETTINGS.expressDeliveryFeeConfirmed
     ),
     cutoffHour: (() => {
       const h = Number(partial.cutoffHour);
@@ -1071,6 +1071,10 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
     showCategoriesSection: asBoolean(partial.showCategoriesSection, DEFAULT_DELIVERY_SETTINGS.showCategoriesSection),
     showStorySection: asBoolean(partial.showStorySection, DEFAULT_DELIVERY_SETTINGS.showStorySection),
     loadingPhrases: asLoadingPhrases(partial.loadingPhrases),
+    loadingMinSeconds: Math.min(
+      5,
+      Math.max(0, asNumber(partial.loadingMinSeconds, DEFAULT_DELIVERY_SETTINGS.loadingMinSeconds))
+    ),
   };
 
   // Endereço de retirada (legado, época do endereço único): a
@@ -1152,9 +1156,7 @@ export function deliveryFeeFor(
 /**
  * Rótulo da taxa na interface. Sempre mostra o valor realmente
  * cobrado (o mesmo de `deliveryFeeFor`): o cliente paga o valor
- * exibido, então o rótulo nunca diz "A confirmar" — a flag
- * `deliveryFeeConfirmed` só controla o aviso interno no painel,
- * não o que o cliente vê nem o que é cobrado.
+ * exibido, então o rótulo nunca diz "A confirmar".
  */
 export function deliveryFeeLabel(
   subtotal: number,

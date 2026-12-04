@@ -5,7 +5,7 @@
 // Definições). A faixa de confiança fica logo abaixo de "Quem
 // experimenta recomenda". O pop-up de ofertas abre sozinho na
 // primeira visita da sessão.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import PageSEO from "@/components/PageSEO";
@@ -39,6 +39,15 @@ const Index = () => {
   // Produto escolhido no pop-up de ofertas (abre o modal de detalhe).
   const [offerProduct, setOfferProduct] = useState<Product | null>(null);
   const { data: allProductsData, isLoading: productsLoading } = useProducts({ perPage: 100 });
+  // Tempo mínimo da tela de carregamento (Definições > Vitrine):
+  // a tela fica visível por pelo menos esse tempo, mesmo que os
+  // produtos carreguem mais rápido.
+  const [minLoadingElapsed, setMinLoadingElapsed] = useState(false);
+  useEffect(() => {
+    const ms = Math.min(5, Math.max(0, settings.loadingMinSeconds ?? 2)) * 1000;
+    const t = setTimeout(() => setMinLoadingElapsed(true), ms);
+    return () => clearTimeout(t);
+  }, []);
   const offers = useMemo(
     () => getOfferProducts(allProductsData?.data ?? []),
     [allProductsData],
@@ -131,8 +140,9 @@ const Index = () => {
       <OffersPopup offers={offers} onSelect={setOfferProduct} />
 
       {/* Tela de loading mineira: cobre a vitrine enquanto os
-          produtos carregam (mesma consulta do cardápio). */}
-      {productsLoading && !allProductsData && <DeliveryLoadingScreen />}
+          produtos carregam (mesma consulta do cardápio) e por pelo
+          menos o tempo mínimo configurado em Definições > Vitrine. */}
+      {((productsLoading && !allProductsData) || !minLoadingElapsed) && <DeliveryLoadingScreen />}
       <ProductDetailModal
         product={offerProduct}
         open={!!offerProduct}

@@ -25,10 +25,6 @@ export function StockTab({ form, onChange, errors }: Props) {
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label>SKU</Label>
-          <Input value={form.sku} onChange={(e) => onChange({ sku: e.target.value })} placeholder="Ex: QJC-001" />
-        </div>
-        <div className="space-y-2">
           <Label>Unidade de medida</Label>
           <Select value={form.sale_unit === "kg" ? "kg" : "unit"} onValueChange={(v: any) => onChange({ sale_unit: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>

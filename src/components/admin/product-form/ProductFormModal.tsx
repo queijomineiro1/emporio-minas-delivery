@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Plus, Save, FileText, AlertCircle, Sparkles, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,16 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { GeneralTab } from "./GeneralTab";
 import { StockTab } from "./StockTab";
-import { ShippingTab } from "./ShippingTab";
 import { ImagesTab } from "./ImagesTab";
 import { OrganizationTab } from "./OrganizationTab";
-import { SeoTab } from "./SeoTab";
-import { ProductPageTab } from "./ProductPageTab";
-import { ProductPagePreview } from "./ProductPagePreview";
-import { MarketplacesTab, MarketplacesPreview } from "./MarketplacesTab";
-import { type ProductFormData, type ValidationErrors, type MarketplaceLinksData, defaultFormData, defaultMarketplaceLinks, validateForPublish } from "./types";
-import type { PageContent } from "./page-content-types";
-import { supabase } from "@/integrations/supabase/client";
+import { type ProductFormData, type ValidationErrors, defaultFormData, validateForPublish } from "./types";
 import { improveProductName } from "@/services/aiService";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -43,18 +36,6 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
   const [improvingName, setImprovingName] = useState(false);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [activeTab, setActiveTab] = useState("general");
-  const [allProducts, setAllProducts] = useState<{ slug: string; name: string; image_url: string }[]>([]);
-
-  // Load all products for harmonization/recommendations selectors
-  useEffect(() => {
-    supabase
-      .from("products")
-      .select("slug, name, image_url")
-      .order("name")
-      .then(({ data }) => {
-        if (data) setAllProducts(data as any);
-      });
-  }, []);
 
   // Sync initialData when it changes (edit mode)
   useState(() => {
@@ -101,10 +82,6 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
     }
   };
 
-  const updatePageContent = (pageContent: PageContent) => {
-    setForm((prev) => ({ ...prev, page_content: pageContent }));
-  };
-
   const handleSave = async (status: "draft" | "published") => {
     if (status === "published") {
       const validationErrors = validateForPublish(form);
@@ -120,9 +97,6 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
     setSaving(true);
     try {
       await onSave(form, status);
-      // Save marketplace links after product is saved
-      const slug = form.slug || form.name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-      await saveMarketplaceLinks(slug);
       if (!isEdit) setForm({ ...defaultFormData });
       setErrors({});
       setOpen(false);
@@ -134,53 +108,11 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
   };
 
   const errorCount = Object.keys(errors).length;
-  const isPageTab = activeTab === "product-page";
-  const isMarketplacesTab = activeTab === "marketplaces";
-  const hasTwoColPreview = isPageTab || isMarketplacesTab;
-
-  const loadMarketplaceLinks = async (productSlug: string) => {
-    // Find product id from slug via initialData or allProducts
-    const { data: prod } = await supabase.from("products").select("id").eq("slug", productSlug).single();
-    if (!prod) return;
-    const { data: links } = await supabase.from("marketplace_links").select("*").eq("product_id", prod.id);
-    if (!links || links.length === 0) return;
-    const ml = { ...defaultMarketplaceLinks };
-    links.forEach((l: any) => {
-      const key = l.platform as keyof MarketplaceLinksData;
-      if (ml[key]) {
-        ml[key] = {
-          url: l.url || "",
-          show_on_product: l.show_on_product ?? true,
-          affiliate_code: l.affiliate_code || "",
-          link_type: l.link_type || "direct",
-        };
-      }
-    });
-    setForm((prev) => ({ ...prev, marketplace_links: ml }));
-  };
-
-  const saveMarketplaceLinks = async (productSlug: string) => {
-    const { data: prod } = await supabase.from("products").select("id").eq("slug", productSlug).single();
-    if (!prod) return;
-    const PLATFORM_KEYS: (keyof MarketplaceLinksData)[] = ["shopee", "mercado_livre", "amazon", "magalu"];
-    const upserts = PLATFORM_KEYS.map((key) => ({
-      product_id: prod.id,
-      platform: key,
-      url: form.marketplace_links[key].url.trim(),
-      is_active: form.marketplace_links[key].url.trim().length > 0,
-      show_on_product: form.marketplace_links[key].show_on_product,
-      affiliate_code: form.marketplace_links[key].affiliate_code.trim(),
-      link_type: form.marketplace_links[key].link_type,
-      updated_at: new Date().toISOString(),
-    }));
-    await supabase.from("marketplace_links").upsert(upserts, { onConflict: "product_id,platform" });
-  };
 
   const handleOpenChange = (v: boolean) => {
     setOpen(v);
     if (v && initialData) {
       setForm({ ...defaultFormData, ...initialData });
-      if (initialData.slug) loadMarketplaceLinks(initialData.slug);
     } else if (v && !isEdit) {
       setForm({ ...defaultFormData });
     }
@@ -207,12 +139,12 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
           </div>
         </DialogHeader>
 
-        <div className={`grid overflow-hidden ${hasTwoColPreview ? "lg:grid-cols-2" : "lg:grid-cols-[1fr_320px]"}`}>
+        <div className="grid overflow-hidden lg:grid-cols-[1fr_320px]">
           {/* Main form */}
           <div className="overflow-y-auto max-h-[calc(94vh-140px)]">
             {/* Top fields */}
             <div className="px-6 pt-5 pb-4 space-y-4 border-b border-border bg-muted/10">
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>Nome do produto <span className="text-destructive">*</span></Label>
@@ -248,11 +180,6 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
                   <Input value={form.slug} onChange={(e) => update({ slug: e.target.value })} placeholder="queijo-canastra-artesanal" />
                   <p className="text-xs text-muted-foreground">Gerado ao digitar o nome · editável</p>
                 </div>
-                <div className="space-y-2">
-                  <Label>SKU</Label>
-                  <Input value={form.sku} onChange={(e) => update({ sku: e.target.value })} placeholder="QJC-001" />
-                  <p className="text-xs text-muted-foreground">Código interno do produto</p>
-                </div>
               </div>
             </div>
 
@@ -266,43 +193,17 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
                   <TabsTrigger value="stock" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">
                     Estoque {(errors.stock || errors.stock_status) && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-destructive inline-block" />}
                   </TabsTrigger>
-                  <TabsTrigger value="shipping" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">Entrega</TabsTrigger>
                   <TabsTrigger value="images" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">
                     Imagens {errors.image_url && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-destructive inline-block" />}
                   </TabsTrigger>
                   <TabsTrigger value="organization" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">
                     Organização {errors.categories && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-destructive inline-block" />}
                   </TabsTrigger>
-                  <TabsTrigger value="seo" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">SEO</TabsTrigger>
-                  <TabsTrigger value="product-page" className="data-[state=active]:bg-secondary/15 data-[state=active]:text-secondary data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3 font-semibold">
-                    📄 Página do Produto
-                  </TabsTrigger>
-                  <TabsTrigger value="marketplaces" className="data-[state=active]:bg-accent/10 data-[state=active]:text-accent data-[state=active]:shadow-none rounded-md text-xs sm:text-sm px-2.5 sm:px-3">
-                    🏪 Marketplaces
-                  </TabsTrigger>
                 </TabsList>
                 <TabsContent value="general"><GeneralTab form={form} onChange={update} errors={errors} /></TabsContent>
                 <TabsContent value="stock"><StockTab form={form} onChange={update} errors={errors} /></TabsContent>
-                <TabsContent value="shipping"><ShippingTab form={form} onChange={update} /></TabsContent>
                 <TabsContent value="images"><ImagesTab form={form} onChange={update} errors={errors} /></TabsContent>
                 <TabsContent value="organization"><OrganizationTab form={form} onChange={update} errors={errors} /></TabsContent>
-                <TabsContent value="seo"><SeoTab form={form} onChange={update} /></TabsContent>
-                <TabsContent value="product-page">
-                  <ProductPageTab
-                    pageContent={form.page_content}
-                    onChange={updatePageContent}
-                    allProducts={allProducts}
-                    productName={form.name}
-                    category={form.category_id}
-                    description={form.description}
-                  />
-                </TabsContent>
-                <TabsContent value="marketplaces">
-                  <MarketplacesTab
-                    data={form.marketplace_links}
-                    onChange={(ml) => setForm((prev) => ({ ...prev, marketplace_links: ml }))}
-                  />
-                </TabsContent>
               </Tabs>
             </div>
           </div>
@@ -311,21 +212,11 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
           <div className="hidden lg:flex flex-col border-l border-border overflow-y-auto max-h-[calc(94vh-140px)]" style={{ background: "linear-gradient(135deg, hsl(var(--muted)/0.3), hsl(var(--card)))" }}>
             <div className="p-4 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {isPageTab ? "Preview da página" : isMarketplacesTab ? "Preview dos marketplaces" : "Preview do produto"}
+                Preview do produto
               </h3>
             </div>
             <div className="p-4 flex-1 overflow-y-auto">
-              {isMarketplacesTab ? (
-                <MarketplacesPreview data={form.marketplace_links} />
-              ) : isPageTab ? (
-                <ProductPagePreview
-                  pc={form.page_content}
-                  productName={form.name}
-                  allProducts={allProducts}
-                  formData={form}
-                />
-              ) : (
-                <div className="sticky top-0 space-y-4">
+              <div className="sticky top-0 space-y-4">
                   {/* Product card preview */}
                   <div className="rounded-2xl border border-border bg-card shadow-md overflow-hidden">
                     <div className="relative">
@@ -383,17 +274,10 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
                     <Separator />
                     <div className="space-y-1.5 text-xs">
                       <div className="flex justify-between"><span className="text-muted-foreground">Tipo</span><span className="font-medium capitalize">{form.product_type}</span></div>
-                      {form.sku && <div className="flex justify-between"><span className="text-muted-foreground">SKU</span><span className="font-mono font-medium">{form.sku}</span></div>}
                       {form.brand && <div className="flex justify-between"><span className="text-muted-foreground">Marca</span><span className="font-medium">{form.brand}</span></div>}
                       {form.origin && <div className="flex justify-between"><span className="text-muted-foreground">Origem</span><span className="font-medium">{form.origin}</span></div>}
                       {form.supplier && <div className="flex justify-between"><span className="text-muted-foreground">Fornecedor</span><span className="font-medium">{form.supplier}</span></div>}
-                      {form.barcode && <div className="flex justify-between"><span className="text-muted-foreground">GTIN</span><span className="font-mono font-medium text-[10px]">{form.barcode}</span></div>}
                       {form.expiry_days && <div className="flex justify-between"><span className="text-muted-foreground">Validade</span><span className="font-medium">{form.expiry_days} dias</span></div>}
-                      {form.shipping_class && (
-                        <div className="flex justify-between"><span className="text-muted-foreground">Frete</span><span className="font-medium capitalize">{
-                          form.shipping_class === "refrigerated" ? "Refrigerado" : form.shipping_class === "fragile" ? "Frágil" : form.shipping_class === "heavy" ? "Pesado" : "Padrão"
-                        }</span></div>
-                      )}
                     </div>
                   </div>
 
@@ -407,7 +291,6 @@ export function ProductFormModal({ onSave, trigger, initialData, isEdit, open: c
                     </div>
                   )}
                 </div>
-              )}
             </div>
           </div>
         </div>

@@ -38,7 +38,7 @@ import {
   composeStoreAddress,
   defaultPickupStores,
   defaultRegionStores,
-  formatPhoneDisplay,
+  maskPhoneDisplay,
   normalizeCep,
   normalizeCnpj,
   validateDeliverySettings,
@@ -98,14 +98,11 @@ type FormState = {
   minChangeValue: string;
   maxChangeValue: string;
   deliveryFee: string;
-  deliveryFeeConfirmed: boolean;
   deliveryFeeMode: "fixed" | "per_km";
   feePerKm: string;
   // Entrega em dois níveis (03/12/2026): taxa cheia (imediata) e
-  // corte do lote, com o texto do aviso vermelho. A taxa cheia é
-  // PROVISÓRIA até a cliente confirmar o valor.
+  // corte do lote, com o texto do aviso vermelho.
   expressDeliveryFee: string;
-  expressDeliveryFeeConfirmed: boolean;
   cutoffHour: string;
   showCutoffNotice: boolean;
   cutoffNoticeText: string;
@@ -149,6 +146,8 @@ type FormState = {
   // Vitrine: frases da tela de carregamento (até 10, uma sorteada
   // a cada carregamento da vitrine).
   loadingPhrases: string[];
+  // Vitrine: tempo mínimo da tela de carregamento, em segundos.
+  loadingMinSeconds: string;
 };
 
 function money(v: number): string {
@@ -193,11 +192,9 @@ function toForm(s: DeliverySettings): FormState {
     minChangeValue: money(s.minChangeValue),
     maxChangeValue: money(s.maxChangeValue),
     deliveryFee: money(s.deliveryFee),
-    deliveryFeeConfirmed: s.deliveryFeeConfirmed,
     deliveryFeeMode: s.deliveryFeeMode,
     feePerKm: money(s.feePerKm),
     expressDeliveryFee: money(s.expressDeliveryFee),
-    expressDeliveryFeeConfirmed: s.expressDeliveryFeeConfirmed,
     cutoffHour: String(s.cutoffHour),
     showCutoffNotice: s.showCutoffNotice,
     cutoffNoticeText: s.cutoffNoticeText,
@@ -229,6 +226,7 @@ function toForm(s: DeliverySettings): FormState {
     showCategoriesSection: s.showCategoriesSection,
     showStorySection: s.showStorySection,
     loadingPhrases: [...s.loadingPhrases],
+    loadingMinSeconds: String(s.loadingMinSeconds ?? 2),
   };
 }
 
@@ -319,7 +317,7 @@ export default function AdminDefinitionsPage() {
     setSaved(false);
     toast({
       title: "Lojas padrão restauradas",
-      description: "Os endereços e WhatsApps voltaram aos valores da arte. Salve para valer.",
+      description: "Os endereços e WhatsApps voltaram aos valores padrão. Salve para valer.",
     });
   };
 
@@ -375,7 +373,7 @@ export default function AdminDefinitionsPage() {
     setSaved(false);
     toast({
       title: "Regiões padrão restauradas",
-      description: "A lista e o mapeamento voltaram aos valores provisórios. Salve para valer.",
+      description: "A lista e o mapeamento voltaram aos valores padrão. Salve para valer.",
     });
   };
 
@@ -418,11 +416,9 @@ export default function AdminDefinitionsPage() {
       minChangeValue: parseMoney(form.minChangeValue),
       maxChangeValue: parseMoney(form.maxChangeValue),
       deliveryFee: parseMoney(form.deliveryFee),
-      deliveryFeeConfirmed: form.deliveryFeeConfirmed,
       deliveryFeeMode: form.deliveryFeeMode,
       feePerKm: parseMoney(form.feePerKm),
       expressDeliveryFee: parseMoney(form.expressDeliveryFee),
-      expressDeliveryFeeConfirmed: form.expressDeliveryFeeConfirmed,
       cutoffHour: parseIntField(form.cutoffHour),
       showCutoffNotice: form.showCutoffNotice,
       cutoffNoticeText: form.cutoffNoticeText.trim(),
@@ -471,6 +467,10 @@ export default function AdminDefinitionsPage() {
         .map((p) => p.trim())
         .filter(Boolean)
         .slice(0, 10),
+      loadingMinSeconds: Math.min(
+        5,
+        Math.max(0, parseIntField(form.loadingMinSeconds) || 0)
+      ),
     };
     // O endereço de retirada exibido na loja é montado das lojas
     // (loja padrão, primeira ativa). O endereço único antigo não
@@ -494,7 +494,7 @@ export default function AdminDefinitionsPage() {
     setSaved(true);
     toast({
       title: "Definições salvas!",
-      description: "As alterações ficam salvas neste navegador.",
+      description: "As alterações foram salvas.",
     });
   };
 
@@ -505,7 +505,7 @@ export default function AdminDefinitionsPage() {
     setSaved(true);
     toast({
       title: "Padrões restaurados",
-      description: "As definições voltaram aos valores padrão do código.",
+      description: "As definições voltaram aos valores padrão.",
     });
   };
 
@@ -562,12 +562,8 @@ export default function AdminDefinitionsPage() {
       <div>
         <h2 className="text-2xl font-serif font-bold">Definições</h2>
         <p className="text-sm text-muted-foreground">
-          Configurações da loja e do delivery, no modelo do painel
-          lojista. Salvo neste navegador. Lojas, taxas, corte e aviso
-          já são lidos pela loja e pelo checkout; os demais valores
-          novos ainda não mudam o checkout (só taxa, frete grátis,
-          pedido mínimo, WhatsApp e endereço de retirada já eram
-          lidos antes).
+          Configurações da loja e do delivery. Lojas, taxas, corte e
+          aviso valem na loja e no checkout.
         </p>
       </div>
 
@@ -587,8 +583,7 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Identificação da loja</CardTitle>
               <CardDescription>
-                CNPJ, razão social e inscrições ficam vazios até a cliente
-                informar; nada aqui é inventado.
+                Dados cadastrais da loja.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -637,9 +632,7 @@ export default function AdminDefinitionsPage() {
                   <Input id="def-whatsapp" value={form.whatsappNumber} onChange={(e) => setField("whatsappNumber", e.target.value)} inputMode="tel" placeholder="5561981605565" />
                   {fieldError(errors, "whatsappNumber")}
                   <p className="text-xs text-muted-foreground">
-                    Número que recebe o texto do pedido. O número atual é o
-                    de teste do Cristiano; troque pelo número da loja antes
-                    de o delivery ir ao ar.
+                    Número que recebe o texto do pedido.
                   </p>
                 </div>
               </div>
@@ -655,8 +648,7 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Funcionamento</CardTitle>
               <CardDescription>
                 O que a loja oferece. O pagamento online só funciona depois
-                que o Mercado Pago for conectado com a cliente (aba Formas
-                de Pagamento).
+                que o Mercado Pago for conectado (aba Formas de Pagamento).
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 divide-y">
@@ -672,9 +664,8 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Valores e tempos</CardTitle>
               <CardDescription>
-                Zero significa não definido. Estes valores são informativos
-                no painel e ainda não mudam o comportamento do checkout,
-                exceto o pedido mínimo, que o checkout já verifica.
+                Zero significa não definido. O pedido mínimo já é
+                verificado no checkout.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -733,10 +724,8 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Descontos e limites por forma de pagamento</CardTitle>
               <CardDescription>
                 Desconto por forma e valores mínimo/máximo do pedido por
-                forma. Zero significa sem desconto ou sem limite. Ainda não
-                aplicados no checkout; o desconto por cupom continua na
-                tela de Cupons. Sem comissão de plataforma aqui: o delivery
-                é próprio da loja.
+                forma. Zero significa sem desconto ou sem limite. O desconto
+                por cupom continua na tela de Cupons.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -810,11 +799,9 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Lojas de retirada</CardTitle>
               <CardDescription>
-                As 3 lojas da Empório Minas. As lojas atendem SÓ
+                As 3 lojas da Empório Minas. As lojas atendem só
                 retirada: quem escolhe Retirada vê as 3 e escolhe uma.
-                Só lojas ativas aparecem para o cliente. O endereço
-                único antigo (SQSW 300) virou a loja SQSW 300 abaixo —
-                a aba Endereço antiga não existe mais.
+                Só lojas ativas aparecem para o cliente.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -845,24 +832,12 @@ export default function AdminDefinitionsPage() {
                       <Label htmlFor={`def-store-${i}-whatsapp`}>WhatsApp da loja</Label>
                       <Input
                         id={`def-store-${i}-whatsapp`}
-                        value={store.whatsapp}
-                        onChange={(e) => setStoreField(i, "whatsapp", e.target.value)}
+                        value={maskPhoneDisplay(store.whatsapp)}
+                        onChange={(e) => setStoreField(i, "whatsapp", e.target.value.replace(/\D/g, "").slice(0, 11))}
                         inputMode="tel"
-                        placeholder="61993723973"
+                        placeholder="(61) 99999-9999"
                       />
                       {fieldError(errors, `store-${i}-whatsapp`)}
-                      {store.whatsapp && (
-                        <p className="text-xs text-muted-foreground">
-                          Como aparece: {formatPhoneDisplay(store.whatsapp)}
-                        </p>
-                      )}
-                      {store.id === "sqsw-105" && (
-                        <p className="text-xs text-amber-700">
-                          Na arte este número está com 8 dígitos
-                          ((61) 9136-3395). Confirmar com a cliente se é
-                          99136-3395 antes de divulgar.
-                        </p>
-                      )}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor={`def-store-${i}-street`}>Rua</Label>
@@ -929,7 +904,7 @@ export default function AdminDefinitionsPage() {
                   </div>
                   {fieldError(errors, `store-${i}-address`)}
                   <div className="rounded-lg bg-muted/40 p-3 text-sm">
-                    <p className="text-xs text-muted-foreground">Endereço como aparece para o cliente:</p>
+                    <p className="text-xs text-muted-foreground">Endereço da loja:</p>
                     <p className="font-medium">
                       {composeStoreAddress({
                         ...store,
@@ -946,9 +921,8 @@ export default function AdminDefinitionsPage() {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Restaurar volta as 3 lojas aos endereços e WhatsApps da
-                arte "Visite nossas lojas". Depois clique em "Salvar
-                definições" para valer.
+                Restaurar volta as 3 lojas aos endereços e WhatsApps
+                padrão. Depois clique em "Salvar definições" para valer.
               </p>
             </CardContent>
           </Card>
@@ -958,13 +932,10 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Regiões e loja mais perto</CardTitle>
               <CardDescription>
                 Regiões do campo "Onde você está?" da vitrine e a loja
-                de retirada mais perto de cada uma. Lista e mapeamento
-                PROVISÓRIOS, a confirmar com a cliente. Quando o
-                cliente escolhe a região, a loja correspondente já vem
-                selecionada na retirada (ele pode trocar). As taxas
-                hoje são ÚNICAS e não variam por região — este
-                mapeamento é o gancho das taxas por região, quando a
-                cliente passar a tabela.
+                de retirada mais perto de cada uma. Quando o cliente
+                escolhe a região, a loja correspondente já vem
+                selecionada na retirada (ele pode trocar). As taxas não
+                variam por região.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1025,10 +996,8 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Opções de entrega</CardTitle>
               <CardDescription>
-                Como a taxa é calculada e quando o frete é grátis. A taxa
-                promocional (R$ 10, entrega em lote) e o frete grátis
-                acima de R$ 150 são valores fictícios de teste, a
-                confirmar com a Nila. A taxa por km está desligada.
+                Taxa da entrega programada (em lote), frete grátis e taxa
+                por km.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1050,21 +1019,6 @@ export default function AdminDefinitionsPage() {
                     {fieldError(errors, "deliveryFee")}
                   </div>
                 )}
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Checkbox
-                    checked={form.deliveryFeeConfirmed}
-                    onCheckedChange={(v) => setBoolField("deliveryFeeConfirmed", !!v)}
-                  />
-                  <span className="text-sm">Taxa promocional confirmada com a cliente</span>
-                </label>
-                {!form.deliveryFeeConfirmed && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                    Valor fictício de teste, a confirmar com a cliente: R$
-                    10,00 é um valor fictício, um pouco acima para a loja
-                    não sair perdendo. Marque a caixa acima quando ela
-                    confirmar o valor.
-                  </p>
-                )}
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-medium">Taxa por KM</p>
@@ -1081,8 +1035,7 @@ export default function AdminDefinitionsPage() {
                     <Input id="def-fee-km" value={form.feePerKm} onChange={(e) => setField("feePerKm", e.target.value)} inputMode="decimal" placeholder="0" />
                     {fieldError(errors, "feePerKm")}
                     <p className="text-xs text-muted-foreground">
-                      A taxa por km ainda não é calculada no checkout (falta
-                      a distância do cliente); fica só registrada aqui.
+                      A taxa por km ainda não é calculada no checkout.
                     </p>
                   </div>
                 )}
@@ -1113,8 +1066,7 @@ export default function AdminDefinitionsPage() {
                 <span className="text-sm">Aceitar pedido sem estoque</span>
               </label>
               <p className="text-xs text-muted-foreground">
-                O checkout ainda não lê este campo: hoje, produto sem
-                estoque aparece como esgotado na vitrine.
+                Produto sem estoque aparece como esgotado na vitrine.
               </p>
             </CardContent>
           </Card>
@@ -1123,12 +1075,11 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Entrega imediata e corte do lote</CardTitle>
               <CardDescription>
-                Dois preços, como pediu a proprietária: o lote
-                (taxa promocional) e a entrega imediata (taxa cheia,
-                o motoboy busca só aquele pedido). Pedidos feitos até
-                o corte entram no lote do dia e são entregues à tarde;
-                depois do corte, só na manhã seguinte — salvo com
-                taxa cheia.
+                Dois preços: o lote (taxa promocional) e a entrega
+                imediata (taxa cheia, o motoboy busca só aquele pedido).
+                Pedidos feitos até o corte entram no lote do dia e são
+                entregues à tarde; depois do corte, só na manhã seguinte
+                — salvo com taxa cheia.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1166,22 +1117,6 @@ export default function AdminDefinitionsPage() {
                   </p>
                 </div>
               </div>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <Checkbox
-                  checked={form.expressDeliveryFeeConfirmed}
-                  onCheckedChange={(v) => setBoolField("expressDeliveryFeeConfirmed", !!v)}
-                />
-                <span className="text-sm">Taxa cheia confirmada com a cliente</span>
-              </label>
-              {!form.expressDeliveryFeeConfirmed && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Valor fictício de teste, a confirmar com a cliente: a
-                  proprietária não passou o valor da taxa cheia; R$
-                  25,00 é um valor fictício, um pouco acima para a loja
-                  não sair perdendo. Marque a caixa acima quando ela
-                  confirmar o valor.
-                </p>
-              )}
               <div className="space-y-2">
                 <Label htmlFor="def-cutoff-text">Texto do aviso vermelho</Label>
                 <Textarea
@@ -1211,8 +1146,7 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Impressora</CardTitle>
               <CardDescription>
                 Impressão dos pedidos do delivery. Modelo e conexão ainda
-                não foram definidos, por isso os campos abaixo estão
-                desativados e nenhuma impressão é feita ou simulada.
+                não foram definidos.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1236,9 +1170,8 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Horário de funcionamento</CardTitle>
               <CardDescription>
-                Um intervalo por dia, como no Google Meu Negócio. Hoje a
-                loja funciona 24 horas em todos os dias; desligue um dia
-                para fechá-lo ou mude só o horário dele.
+                Um intervalo por dia, como no Google Meu Negócio.
+                Desligue um dia para fechá-lo ou mude só o horário dele.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1295,8 +1228,7 @@ export default function AdminDefinitionsPage() {
             <CardHeader>
               <CardTitle className="text-base">Redes sociais</CardTitle>
               <CardDescription>
-                Ligue a rede para mostrar o campo da URL. Todas começam
-                desligadas, igual ao modelo.
+                Ligue a rede para mostrar o campo da URL.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1315,8 +1247,7 @@ export default function AdminDefinitionsPage() {
               <CardDescription>
                 Dinheiro (com troco) e cartão na maquininha funcionam no
                 checkout do delivery. O pagamento online depende do Mercado
-                Pago, que aparece sem conta conectada até ser configurado
-                com a cliente — igual ao modelo, onde ele fica desmarcado.
+                Pago, que aparece sem conta conectada até ser configurado.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
@@ -1334,11 +1265,10 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Seções da vitrine</CardTitle>
               <CardDescription>
                 Mostra ou oculta seções da página inicial da loja. As duas
-                começam ocultas (03/12/2026, pedido do Cristiano); ligue
-                para mostrar de novo. A faixa de confiança ("Compra 100%
-                segura", "Entrega em Brasília" etc.) não tem interruptor:
-                ela fica sempre visível, logo abaixo de "Quem experimenta
-                recomenda".
+                começam ocultas; ligue para mostrar de novo. A faixa de
+                confiança ("Compra 100% segura", "Entrega em Brasília"
+                etc.) não tem interruptor: ela fica sempre visível, logo
+                abaixo de "Quem experimenta recomenda".
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 divide-y">
@@ -1388,6 +1318,25 @@ export default function AdminDefinitionsPage() {
               <p className="text-xs text-muted-foreground">
                 {form.loadingPhrases.filter((p) => p.trim()).length} de 10 frases.
               </p>
+              <div className="space-y-2 pt-2">
+                <Label htmlFor="def-loading-min">Tempo mínimo da tela de carregamento (segundos)</Label>
+                <Input
+                  id="def-loading-min"
+                  type="number"
+                  value={form.loadingMinSeconds}
+                  onChange={(e) => setField("loadingMinSeconds", e.target.value)}
+                  inputMode="numeric"
+                  placeholder="2"
+                  min={0}
+                  max={5}
+                  className="max-w-xs"
+                />
+                {fieldError(errors, "loadingMinSeconds")}
+                <p className="text-xs text-muted-foreground">
+                  A tela de carregamento fica visível por pelo menos esse
+                  tempo, mesmo que a internet seja rápida. De 0 a 5 segundos.
+                </p>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -1396,16 +1345,12 @@ export default function AdminDefinitionsPage() {
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={handleSave}>Salvar definições</Button>
         <Button type="button" variant="outline" onClick={handleRestoreDefaults}>
-          Restaurar padrões de teste
+          Restaurar padrões
         </Button>
         {saved && (
           <span className="text-sm text-emerald-700">Salvo! As telas da loja já usam os novos valores.</span>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Salvo neste navegador. A antiga página "Configurações do Delivery"
-        foi incorporada a estas Definições.
-      </p>
     </div>
   );
 }

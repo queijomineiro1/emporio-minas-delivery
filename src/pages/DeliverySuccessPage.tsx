@@ -71,9 +71,9 @@ const DeliverySuccessPage = () => {
 
           {!order ? (
             <p className="mb-6 rounded-xl bg-[#FAF7F2] border border-[#EAE2D5] p-4 text-left text-sm text-[#4A4036]">
-              Não encontramos os detalhes deste pedido neste navegador. Os
-              pedidos do delivery ficam salvos neste aparelho. Se você
-              limpou os dados do navegador, refaça o pedido pela loja.
+              Não encontramos os detalhes deste pedido neste aparelho.
+              Se você limpou os dados do navegador, refaça o pedido pela
+              loja.
             </p>
           ) : (
             <>
