@@ -296,7 +296,7 @@ const DeliveryCheckoutPage = () => {
     const code = generateDeliveryOrderCode();
     const order: DeliveryOrder = {
       code,
-      status: "Aceito",
+      status: "Solicitado",
       items: items.map((item) => {
         const unitPrice = lineUnitPrice(item.product, item.addons);
         return {
@@ -928,7 +928,7 @@ const DeliveryCheckoutPage = () => {
                   {processing ? "Confirmando..." : "Confirmar Pedido"}
                 </Button>
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  O pedido fica com status Aceito e o envio no WhatsApp é
+                  O pedido fica com status Solicitado e o envio no WhatsApp é
                   feito por você na próxima tela. Nada é enviado sozinho.
                 </p>
               </div>

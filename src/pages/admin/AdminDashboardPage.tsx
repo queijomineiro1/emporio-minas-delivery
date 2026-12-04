@@ -36,6 +36,7 @@ function inHeaderPeriod(iso: string, period: HeaderPeriod): boolean {
 // Fluxo de status do painel lojista observado ao vivo em 03/12/2026.
 // "Entregue & Pendente" e "Entregue & Pago" aparecem como "Entregue".
 const statusCls: Record<string, string> = {
+  "Solicitado": "bg-yellow-100 text-yellow-800",
   "Aceito": "bg-emerald-100 text-emerald-800",
   "Preparando": "bg-amber-100 text-amber-800",
   "Pronto": "bg-emerald-100 text-emerald-800",

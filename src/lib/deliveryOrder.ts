@@ -39,17 +39,21 @@ export interface DeliveryAddress {
 }
 
 /**
- * Fluxo de status do pedido, EXATO do painel lojista observado ao
- * vivo em 03/12/2026 (seta na coluna STATUS): Aceito, Preparando,
+ * Fluxo de status do pedido. O modelo do painel lojista observado
+ * ao vivo em 03/12/2026 começa em "Aceito" (Aceito, Preparando,
  * Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue & Pago,
- * mais Cancelado e Excluído. "Entregue & Pendente" e "Entregue &
- * Pago" aparecem na lista só como "Entregue". "Pronto" é o pedido
- * pronto para sair ou para retirada. Pedidos salvos com os status
- * antigos ("Novo", "Aguardando", "Em preparo", "Em Rota",
+ * mais Cancelado e Excluído), mas o Empório ganhou um passo antes:
+ * desde 04/12/2026 o pedido NASCE "Solicitado" — é ele que chega
+ * piscando e tocando o som — e a loja muda para "Aceito" quando
+ * confirma que viu e pegou o pedido. "Entregue & Pendente" e
+ * "Entregue & Pago" aparecem na lista só como "Entregue". "Pronto"
+ * é o pedido pronto para sair ou para retirada. Pedidos salvos com
+ * os status antigos ("Novo", "Aguardando", "Em preparo", "Em Rota",
  * "Aguardando retirada", "Finalizado") são migrados na leitura
  * para o fluxo atual.
  */
 export type DeliveryOrderStatus =
+  | "Solicitado"
   | "Aceito"
   | "Preparando"
   | "Pronto"
@@ -59,8 +63,9 @@ export type DeliveryOrderStatus =
   | "Cancelado"
   | "Excluído";
 
-/** A lista canônica: exatamente 8 status, um valor por rótulo. */
+/** A lista canônica: exatamente 9 status, um valor por rótulo. */
 export const DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
+  "Solicitado",
   "Aceito",
   "Preparando",
   "Pronto",
@@ -108,9 +113,9 @@ export interface DeliveryOrder {
   code: string;
   /** Canal de origem do pedido. Pedidos antigos (sem o campo) são Catálogo. */
   origin?: DeliveryOrderOrigin;
-  // Status inicial do pedido no delivery, igual ao primeiro status
-  // do fluxo do painel lojista ("Aceito"). O status pode avançar no
-  // painel do admin; a mudança fica salva neste navegador.
+  // Status inicial do pedido no delivery: "Solicitado" (desde
+  // 04/12/2026). A loja muda para "Aceito" no painel quando
+  // confirma o pedido; a mudança fica salva neste navegador.
   status: DeliveryOrderStatus;
   /** Código do cupom usado, quando houver (só exibição no painel). */
   couponCode?: string;

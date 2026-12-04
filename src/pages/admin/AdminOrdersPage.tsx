@@ -12,9 +12,10 @@
 // Estrutura replicada do painel lojista observado ao vivo em
 // 03/12/2026: uma só tabela CÓDIGO / DATA / ORIGEM / CLIENTE / TOTAL /
 // STATUS / AÇÃO, com filtros Todos / Hoje / 7 dias / 30 dias, busca,
-// filtros avançados, status alterável na própria linha (fluxo exato
-// do modelo: Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue
-// & Pendente, Entregue & Pago, Cancelado, Excluído — na lista, os
+// filtros avançados, status alterável na própria linha (fluxo:
+// Solicitado, Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue
+// & Pendente, Entregue & Pago, Cancelado, Excluído — o pedido nasce
+// "Solicitado" e a loja muda para "Aceito" ao confirmar. Na lista, os
 // dois "Entregue" aparecem só como "Entregue"), botões de ação por
 // pedido (ver, editar, imprimir, WhatsApp, copiar código, excluir),
 // paginação. O detalhe do pedido NÃO tem funcionário responsável
@@ -24,15 +25,15 @@
 // (dourado/creme/vermelho) no lugar do laranja do modelo. Sem
 // Comandas/Mesas, sem Caixa, sem KDS: só delivery (Entrega/Retirada).
 // SÓ pedidos do delivery: os pedidos da loja (e-commerce) não entram
-// neste painel. Status canônicos, um valor por rótulo: Aceito,
-// Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue
+// neste painel. Status canônicos, um valor por rótulo: Solicitado,
+// Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue
 // & Pago, Cancelado, Excluído — nenhum repetido no filtro nem no seletor.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
   RefreshCw, List, LayoutGrid, Settings2, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, CheckCircle2, XCircle,
-  Hourglass, Bike, BadgeCheck, SlidersHorizontal, Volume2, Play,
+  Hourglass, Bike, BadgeCheck, SlidersHorizontal, Volume2, Play, Inbox,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -71,6 +72,7 @@ const PAGE_SIZE = 10;
 // aparecem só como "Entregue", igual ao modelo. No menu de opções
 // do status aparece o nome completo.
 const statusMeta: Record<UnifiedOrderStatus, { label: string; cls: string; icon: React.ElementType }> = {
+  "Solicitado": { label: "Solicitado", cls: "bg-yellow-100 text-yellow-800 border-yellow-200", icon: Inbox },
   "Aceito": { label: "Aceito", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: CheckCircle2 },
   "Preparando": { label: "Preparando", cls: "bg-amber-100 text-amber-800 border-amber-200", icon: Hourglass },
   "Pronto": { label: "Pronto", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", icon: CheckCircle2 },
@@ -141,7 +143,7 @@ export default function AdminOrdersPage() {
   // Códigos já vistos nesta sessão do painel ficam em seenCodesRef; um
   // pedido é "novo" quando seu código aparece pela primeira vez depois
   // do painel aberto — OU quando já estava lá na abertura, mas foi
-  // criado nos últimos 10 minutos com status Aceito (pedido feito
+  // criado nos últimos 10 minutos com status Solicitado (pedido feito
   // pouco antes de abrir o painel: antes ele nunca alertava). O
   // destaque some ao abrir o pedido ou mudar o status. O som respeita
   // os toggles "Som de notificação" e "Notificação de novos pedidos"
@@ -248,7 +250,7 @@ export default function AdminOrdersPage() {
   // pedidos que chegavam com o painel já aberto. Foi exatamente o
   // caso do Cristiano: ele fez o pedido, abriu o painel, o pedido
   // apareceu na lista, mas sem piscar e sem som. Agora, na abertura,
-  // pedidos Aceito criados nos últimos 10 minutos contam como novos
+  // pedidos Solicitados criados nos últimos 10 minutos contam como novos
   // (piscar + som em loop + aviso), como se tivessem chegado com o
   // painel aberto. Pedidos mais antigos ou sem data de criação
   // continuam sem alertar na abertura: já não são "novos", só
@@ -257,7 +259,7 @@ export default function AdminOrdersPage() {
   // saber a idade e o pedido é tratado como visto.
   const RECENT_NEW_WINDOW_MS = 10 * 60 * 1000;
   const isRecentlyCreated = (o: DeliveryOrder) => {
-    if (o.status !== "Aceito") return false;
+    if (o.status !== "Solicitado") return false;
     if (!o.createdAt) return false;
     const t = new Date(o.createdAt).getTime();
     if (Number.isNaN(t)) return false;
@@ -270,7 +272,7 @@ export default function AdminOrdersPage() {
     const seen = seenCodesRef.current;
     if (!seen) {
       // Primeira carga da sessão: marca todos os códigos como
-      // vistos, mas pedidos Aceito recentes (últimos 10 minutos)
+      // vistos, mas pedidos Solicitados recentes (últimos 10 minutos)
       // contam como novos e alertam — é o pedido feito pouco antes
       // de abrir o painel. O resto não alerta na abertura.
       seenCodesRef.current = new Set(orders.map((o) => o.code));
@@ -290,7 +292,7 @@ export default function AdminOrdersPage() {
         }
       }
     } else {
-      const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Aceito");
+      const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Solicitado");
       for (const o of orders) seen.add(o.code);
       if (fresh.length > 0) {
         setNewOrderCodes((prev) => Array.from(new Set([...prev, ...fresh.map((o) => o.code)])));

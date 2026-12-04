@@ -21,11 +21,11 @@ e não foi alterado por esta versão.
   no WhatsApp, agendamento com data e hora, endereço só na entrega e
   pagamento em Dinheiro (com campo de troco), Cartão na maquininha ou
   Online.
-- Confirmação em `/delivery/sucesso`: pedido com status Aceito, resumo
+- Confirmação em `/delivery/sucesso`: pedido com status Solicitado, resumo
   completo, botão para enviar o pedido no WhatsApp e botão para copiar
   o texto do pedido. Nenhum envio é feito automaticamente.
 - O pedido do delivery fica salvo neste navegador (localStorage), com
-  status Aceito, para consulta na tela de sucesso. Ele ainda não vai
+  status Solicitado, para consulta na tela de sucesso. Ele ainda não vai
   para a tabela de pedidos do Supabase nem para o painel de pedidos
   do admin. Veja "O que a v1 não faz".
 - Identidade visual mantida: vídeo do Hero, logo da vaquinha, fundo
@@ -228,7 +228,7 @@ foram alteradas e nenhum segredo foi colocado no código.
   admin, para a impressora ou para o WhatsApp de forma automática.
 - Não calcula frete por CEP e não usa o Melhor Envio. O endereço da
   entrega é só texto no pedido, para a loja conferir.
-- Pedidos continuam só no navegador (localStorage), com status Aceito,
+- Pedidos continuam só no navegador (localStorage), com status Solicitado,
   e o pagamento Online continua bloqueado, com aviso na tela.
 - Não tem área de planos, área de API, nem código multi-loja. É só
   Empório Minas, um único delivery.
@@ -280,13 +280,13 @@ poster, placeholder), então funciona nos dois casos sem mudar o
   branch `delivery-v1` ou no pull request.
 
 ## Ajustes de 03/12/2026 — painel exclusivo do delivery
-- **Status canônicos (8, sem repetição):** Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue & Pago, Cancelado, Excluído. A causa da duplicação era dupla: o seletor da linha usava `STORE_STATUS_OPTIONS` (4 valores crus da loja — pending, pending_payment, paid, confirmed — todos com o rótulo "Aceito") e existia um status avulso "Entregue" além dos dois "Entregue & ...". Corrigido na raiz (`src/lib/deliveryOrder.ts` e `src/lib/adminOrders.ts`): não existe mais "Entregue" avulso (pedidos salvos assim migram para "Entregue & Pago") e não existe mais mapa de status da loja. Na lista, os dois "Entregue" aparecem só como "Entregue"; no menu de opções aparece o nome completo de cada um.
+- **Status canônicos (9, sem repetição):** Solicitado, Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue & Pago, Cancelado, Excluído. A causa da duplicação era dupla: o seletor da linha usava `STORE_STATUS_OPTIONS` (4 valores crus da loja — pending, pending_payment, paid, confirmed — todos com o rótulo "Aceito") e existia um status avulso "Entregue" além dos dois "Entregue & ...". Corrigido na raiz (`src/lib/deliveryOrder.ts` e `src/lib/adminOrders.ts`): não existe mais "Entregue" avulso (pedidos salvos assim migram para "Entregue & Pago") e não existe mais mapa de status da loja. Na lista, os dois "Entregue" aparecem só como "Entregue"; no menu de opções aparece o nome completo de cada um.
 - **KDS removido:** sem item no menu, sem rota `/painel/admin/kds` e sem botão "Monitor" em Ver Pedidos. O arquivo `src/pages/admin/AdminKDSPage.tsx` ficou órfão no repositório (sem import), para excluir numa limpeza futura.
 - **Seção "Loja (e-commerce)" removida:** sem Páginas do Site, Marketplaces, Uai Coin, Marketing, Emails, Configurações, Entregas e Pagamentos do e-commerce no menu e sem as rotas. O painel mostra SÓ pedidos do delivery (origem Catálogo, Painel Lojista ou WhatsApp). Produtos, Categorias e Estoque ficam, porque o catálogo do delivery é o mesmo do Supabase e a vitrine lê dele. Cupons ficam e continuam na mesma tabela `coupons` que o checkout do delivery valida.
 - **Clientes automáticos:** a tela de Clientes é montada só a partir dos pedidos do delivery salvos neste navegador (identificados por telefone, ou por nome quando não há telefone). Cada pedido novo cria/atualiza o cliente com nº de pedidos, total gasto, último pedido e ticket médio. Sem cadastro manual, sem e-mail inventado (mostra "—") e sem data de cadastro inventada (mostra a data do primeiro pedido).
 
 ## Alerta de pedido novo (piscar + som) — 03/12/2026
-- **O que existe em Ver Pedidos:** a lista verifica pedidos novos a cada 30 s (respeita o toggle de atualização automática das Definições da tela; 0 = desligado). Quando chega um pedido novo (código que ainda não foi visto nesta sessão do painel, com status Aceito), a linha dele fica destacada e piscando em dourado suave com o selo NOVO, aparece o aviso "Novo pedido!" e toca o som de alerta escolhido (Web Audio API, sem arquivo externo), em LOOP a cada 4 s até alguém dar andamento no pedido (abrir o pedido ou mudar o status) ou desligar som/notificação. O destaque some ao abrir o pedido ou ao mudar o status. Os toggles "Som de notificação" e "Notificação de novos pedidos" das Definições são respeitados, e há um botão "Testar som" para ouvir o alerta.
+- **O que existe em Ver Pedidos:** a lista verifica pedidos novos a cada 30 s (respeita o toggle de atualização automática das Definições da tela; 0 = desligado). Quando chega um pedido novo (código que ainda não foi visto nesta sessão do painel, com status Solicitado), a linha dele fica destacada e piscando em dourado suave com o selo NOVO, aparece o aviso "Novo pedido!" e toca o som de alerta escolhido (Web Audio API, sem arquivo externo), em LOOP a cada 4 s até alguém dar andamento no pedido (abrir o pedido ou mudar o status) ou desligar som/notificação. O destaque some ao abrir o pedido ou ao mudar o status. Os toggles "Som de notificação" e "Notificação de novos pedidos" das Definições são respeitados, e há um botão "Testar som" para ouvir o alerta.
 - **6 sons de alerta (03/12/2026):** nas Definições da tela de pedidos há uma lista com 6 sons, cada um com botão "Ouvir" para testar, e o som escolhido fica salvo como padrão (neste navegador): (1) Bipe duplo — o original, lá 880 Hz e si 1174,66 Hz; (2) Bipe triplo agudo — 1318,51 / 1567,98 / 2093 Hz, três bipes curtos; (3) Sinal longo — dó 1046,5 Hz por 0,9 s; (4) Dois tons alternados — sol 783,99 Hz e dó 1046,5 Hz, 4 vezes; (5) Campainha (3 notas) — dó 523,25 / mi 659,25 / sol 783,99 Hz; (6) Alarme suave (2 notas) — lá 440 Hz e ré sustenido 554,37 Hz, duas vezes. Ganho de pico 0,6 (o bipe anterior usava 0,15 e foi considerado fraco), com ataque/decaimento suaves. O "Testar som" toca o som selecionado. O loop nunca duplica intervalos: se outro pedido novo chegar com o loop tocando, o mesmo intervalo continua.
 - **Auditoria:** antes desta entrega já existiam a atualização automática (30 s) e os toggles de som/notificação, mas os toggles eram mortos: não havia detecção de pedido novo, nem destaque, nem som. A detecção, o blink, o som e o botão de teste foram implementados agora (`src/pages/admin/AdminOrdersPage.tsx`, animação `.order-new-blink` em `src/index.css`).
 - **Limite honesto — o alerta NÃO sincroniza entre aparelhos:** os pedidos do delivery vivem só no localStorage do navegador que fez o pedido. O alerta só dispara no painel aberto NESSE MESMO navegador (ex.: o pedido de teste DLV-MX7Y970H, feito no navegador da nuvem, só apitaria no painel aberto nesse mesmo navegador). Um pedido feito no celular do cliente NÃO aparece nem apita no painel de outro aparelho até os pedidos migrarem para o Supabase (passo separado, ainda pendente). O som também só toca depois que o usuário já clicou em algum lugar da página (regra do navegador contra som automático). Não foi criada notificação de navegador (Notification API).
@@ -441,7 +441,7 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   como "vistos", sem alertar — o alerta só disparava para pedidos
   que chegavam com o painel já aberto. O Cristiano fez o pedido
   e abriu o painel depois: o pedido apareceu na lista, mas sem
-  piscar e sem som. Correção: na abertura, pedidos Aceito
+  piscar e sem som. Correção: na abertura, pedidos Solicitados
   criados nos últimos 10 minutos contam como novos (piscar + som
   em loop + aviso), como se tivessem chegado com o painel aberto.
   Pedidos mais antigos ou sem data de criação continuam sem
@@ -452,3 +452,23 @@ Três correções pedidas pelo Cristiano depois de testar ele mesmo.
   do painel (regra de autoplay do navegador); antes disso, só o
   destaque visual funciona. Lógica validada por simulação em Node
   (10 casos, incluindo o caso do Cristiano e as bordas de 10 min).
+
+## Status inicial "Solicitado" (04/12/2026)
+- O pedido nasce "Solicitado" e a loja muda para "Aceito" quando
+  confirma que viu e pegou o pedido. Antes, o pedido já nascia
+  "Aceito" e ficava piscando, sem um passo de confirmação. Fluxo
+  agora: Solicitado, Aceito, Preparando, Pronto, Saiu P/ Entrega,
+  Entregue & Pendente, Entregue & Pago, Cancelado, Excluído (9
+  status canônicos). O modelo do painel lojista observado começa
+  em "Aceito"; o "Solicitado" é um passo a mais do Empório, antes
+  dele.
+- O alerta de pedido novo (piscar + som em loop + regra dos 10
+  minutos ao abrir o painel) vale para "Solicitado": é ele que
+  chega piscando. Quando a loja muda para "Aceito" (ou qualquer
+  outro status), o alerta para. O loop e o botão "Testar som"
+  não mudaram.
+- Lado do cliente: a tela de sucesso mostra "Status: Solicitado"
+  e "aguarda a confirmação da loja"; o texto do pedido no
+  WhatsApp traz o status real do pedido (dinâmico). Pedidos
+  salvos antigos com "Aceito" continuam "Aceito" — nenhuma
+  migração de dados.

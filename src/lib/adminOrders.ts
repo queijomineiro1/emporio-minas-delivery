@@ -6,8 +6,10 @@
 // delivery (localStorage, checkout do delivery), no formato da
 // tabela "Ver Pedidos" do painel lojista observado (CÓDIGO / DATA /
 // ORIGEM / CLIENTE / TOTAL / STATUS / AÇÃO). O fluxo de status é o
-// do painel lojista observado ao vivo em 03/12/2026, com UMA lista
-// canônica de 8 status (Aceito, Preparando, Pronto, Saiu P/ Entrega,
+// do painel lojista observado ao vivo em 03/12/2026, com UM passo a
+// mais no início desde 04/12/2026: o pedido nasce "Solicitado" e a
+// loja muda para "Aceito" ao confirmar. Lista canônica de 9 status
+// (Solicitado, Aceito, Preparando, Pronto, Saiu P/ Entrega,
 // Entregue & Pendente, Entregue & Pago, Cancelado, Excluído), cada
 // um com um único valor — nenhum rótulo repetido no filtro nem no
 // seletor. Nada aqui inventa dado: só normaliza e agrega o que já
@@ -24,6 +26,7 @@ import { formatBRL } from "@/config/delivery";
 export type OrderSource = "delivery";
 
 export type UnifiedOrderStatus =
+  | "Solicitado"
   | "Aceito"
   | "Preparando"
   | "Pronto"
