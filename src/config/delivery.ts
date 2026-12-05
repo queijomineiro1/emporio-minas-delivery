@@ -774,11 +774,75 @@ export function isBeforeCutoff(
   return now.getHours() < settings.cutoffHour;
 }
 
+/** "sexta-feira, 04/12": dia da semana por extenso + dia/mês. */
+export function formatDayDate(date: Date): string {
+  const weekday = date.toLocaleDateString("pt-BR", { weekday: "long" });
+  const dayMonth = date.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+  return `${weekday}, ${dayMonth}`;
+}
+
+/** Soma dias a uma data, sem mudar a original. */
+function addDays(date: Date, days: number): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+/** Abertura ("HH:MM") de uma loja numa data (domingo usa o bloco de domingo). */
+function openTimeOf(store: PickupStore, date: Date): string {
+  return date.getDay() === 0 ? store.hours.sundayOpen : store.hours.weekdayOpen;
+}
+
+/** Fechamento ("HH:MM") de uma loja numa data. */
+function closeTimeOf(store: PickupStore, date: Date): string {
+  return date.getDay() === 0 ? store.hours.sundayClose : store.hours.weekdayClose;
+}
+
+/**
+ * Quando o cliente pode retirar na loja, a partir de uma data de
+ * referência (o pedido): aberta agora → "Retire hoje até {fecho}";
+ * ainda abre hoje → "Retire hoje a partir das {abertura}"; senão,
+ * a próxima abertura nos próximos 7 dias ("Retire amanhã a partir
+ * das 8h (sábado, 05/12)"). Sem abertura em 7 dias → null.
+ */
+export function nextPickupLabel(
+  store: PickupStore,
+  ref: Date = new Date()
+): string | null {
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = addDays(ref, offset);
+    const interval = storeTodayInterval(store, day);
+    if (!interval) continue;
+    if (offset === 0) {
+      const current = day.getHours() * 60 + day.getMinutes();
+      if (current < interval.open) {
+        return `Retire hoje a partir das ${shortHour(openTimeOf(store, day))}`;
+      }
+      if (current <= interval.close) {
+        return `Retire hoje até ${shortHour(closeTimeOf(store, day))}`;
+      }
+      continue;
+    }
+    const when =
+      offset === 1
+        ? "amanhã"
+        : day.toLocaleDateString("pt-BR", { weekday: "long" });
+    return `Retire ${when} a partir das ${shortHour(
+      openTimeOf(store, day)
+    )} (${formatDayDate(day)})`;
+  }
+  return null;
+}
+
 /**
  * Prazo estimado da entrega, conforme o tipo e o horário.
  * Programada: antes do corte, "hoje à tarde"; depois, "amanhã de
  * manhã". Imediata: "hoje, a qualquer hora". Com agendamento, o
- * prazo é a data agendada.
+ * prazo é a data agendada. O dia vem por extenso ("sexta-feira,
+ * 04/12") para não deixar dúvida sobre qual dia é.
  */
 export function deliveryEstimateLabel(
   settings: DeliverySettings,
@@ -787,12 +851,60 @@ export function deliveryEstimateLabel(
   scheduled = false
 ): string {
   if (type === "imediata") {
-    return scheduled ? "Entrega imediata na data agendada" : "Receba hoje, a qualquer hora";
+    return scheduled
+      ? "Entrega imediata na data agendada"
+      : `Receba hoje, a qualquer hora (${formatDayDate(now)})`;
   }
   if (scheduled) return "Entrega na data agendada";
   return isBeforeCutoff(settings, now)
-    ? "Receba hoje à tarde"
-    : "Receba amanhã de manhã";
+    ? `Receba hoje à tarde (${formatDayDate(now)})`
+    : `Receba amanhã de manhã (${formatDayDate(addDays(now, 1))})`;
+}
+
+/**
+ * Previsão de entrega/retirada de um pedido, para a tela de
+ * sucesso. Calculada da data de criação do pedido (não da hora em
+ * que a tela é vista), dos horários da loja e do corte do lote —
+ * nada inventado. Sem dados para calcular → null (o bloco não
+ * aparece).
+ */
+export function orderEstimateLabel(
+  settings: DeliverySettings,
+  order: {
+    mode: DeliveryMode;
+    pickupStoreId?: string;
+    deliveryType?: DeliveryType;
+    scheduledAt: string | null;
+    createdAt: string;
+  }
+): string | null {
+  const created = new Date(order.createdAt);
+  const ref = Number.isNaN(created.getTime()) ? new Date() : created;
+  if (order.scheduledAt) {
+    const scheduled = new Date(order.scheduledAt);
+    if (!Number.isNaN(scheduled.getTime())) {
+      const when = `${formatDayDate(scheduled)} às ${scheduled.toLocaleTimeString(
+        "pt-BR",
+        { hour: "2-digit", minute: "2-digit" }
+      )}`;
+      return order.mode === "retirada"
+        ? `Retirada agendada para ${when}`
+        : `Entrega agendada para ${when}`;
+    }
+  }
+  if (order.mode === "retirada") {
+    const store =
+      pickupStoreById(settings, order.pickupStoreId) ||
+      defaultPickupStore(settings);
+    if (!store) return null;
+    return nextPickupLabel(store, ref);
+  }
+  return deliveryEstimateLabel(
+    settings,
+    order.deliveryType || "programada",
+    ref,
+    false
+  );
 }
 
 /** Normaliza um CEP para o formato 00000-000. Devolve "" se inválido. */

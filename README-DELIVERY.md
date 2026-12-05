@@ -578,3 +578,39 @@ prévia continuou na versão dos horários (deploy #40). Este commit,
 só de documentação, re-dispara a publicação com um push novo — nunca
 fazer re-run de um run falhado deste workflow, porque o re-run
 duplica o artefato.
+
+## Previsão de entrega/retirada na tela de sucesso (04/12/2026)
+
+Os pedidos são aceitos mesmo fora do horário da loja (decisão do
+Cristiano, 04/12/2026), então a tela de sucesso (`/delivery/sucesso`)
+agora deixa claro quando o cliente recebe, num bloco "Previsão" em
+destaque logo abaixo do cartão do pedido (`orderEstimateLabel` em
+`src/config/delivery.ts`, bloco em `src/pages/DeliverySuccessPage.tsx`).
+A previsão é calculada da data de criação do pedido (não da hora em
+que a tela é vista), dos horários da loja e do corte do lote — nada
+inventado; sem dados para calcular, o bloco não aparece.
+- Retirada: loja aberta agora → "Retire hoje até 20h"; ainda abre
+  hoje → "Retire hoje a partir das 8h"; fechada → a próxima abertura
+  ("Retire amanhã a partir das 8h (sábado, 05/12)"), pulando dias
+  fechados (ex.: CLN 115 no sábado à noite → segunda-feira, porque
+  domingo ela não abre). Loja desconhecida no pedido → loja padrão
+  (SQSW 300). Helper `nextPickupLabel`.
+- Entrega programada: reaproveita a lógica do checkout, com o dia
+  por extenso — "Receba hoje à tarde (sexta-feira, 04/12)" antes do
+  corte (12h) e "Receba amanhã de manhã (sábado, 05/12)" depois.
+- Entrega imediata: "Receba hoje, a qualquer hora (sexta-feira,
+  04/12)".
+- Pedido agendado: "Entrega agendada para sábado, 05/12 às 14:00"
+  (ou "Retirada agendada para ...").
+- O checkout já mostrava o prazo nas duas opções
+  (`deliveryEstimateLabel`); agora ele inclui o dia por extenso
+  ("Receba amanhã de manhã (sábado, 05/12)"), com o mesmo texto da
+  tela de sucesso. Preços, taxas e regras não mudaram; o aviso
+  vermelho do topo e o selo de horário da loja não foram tocados.
+- Simulação por Node com 20 casos (retirada aberta/fechada/domingo
+  fechado, programada antes/depois do corte, imediata, agendada,
+  loja sem horário → sem bloco, loja desconhecida → padrão): 20/20.
+- Ressalva conhecida, fora do escopo: o agendamento aceita qualquer
+  data futura em até 7 dias, inclusive um dia em que a loja de
+  retirada está fechada (ex.: domingo na CLN 115); a validação do
+  agendamento não confere o horário da loja.

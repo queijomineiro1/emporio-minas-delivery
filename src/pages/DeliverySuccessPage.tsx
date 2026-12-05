@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Copy, Check, MessageCircle, ShoppingBag } from "lucide-react";
+import { CheckCircle2, Clock, Copy, Check, MessageCircle, ShoppingBag } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import { useToast } from "@/hooks/use-toast";
-import { formatBRL } from "@/config/delivery";
+import { formatBRL, orderEstimateLabel } from "@/config/delivery";
 import {
   buildDeliveryOrderText,
   buildWhatsAppUrl,
@@ -31,6 +31,12 @@ const DeliverySuccessPage = () => {
   }, [code]);
 
   const whatsappUrl = order ? buildWhatsAppUrl(order) : null;
+
+  // Quando o cliente recebe: calculado da data de criação do
+  // pedido, dos horários da loja e do corte do lote. O pedido é
+  // aceito mesmo fora do horário da loja, então a previsão deixa
+  // claro se é hoje ou só no próximo dia de funcionamento.
+  const estimate = order ? orderEstimateLabel(settings, order) : null;
 
   const handleCopyOrder = async () => {
     if (!order) return;
@@ -111,6 +117,18 @@ const DeliverySuccessPage = () => {
                   </p>
                 )}
               </div>
+
+              {estimate && (
+                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[#E7DCC6] bg-[#FFF8E7] p-4 text-left sm:p-5">
+                  <Clock size={20} className="mt-0.5 shrink-0 text-[#8B5E00]" />
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-[#786C60]">
+                      Previsão
+                    </p>
+                    <p className="text-sm font-semibold text-[#1A1613]">{estimate}</p>
+                  </div>
+                </div>
+              )}
 
               <div className="mb-6 space-y-3 text-left text-sm">
                 {order.items.map((item) => (
