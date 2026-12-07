@@ -25,6 +25,7 @@ import {
   findLastDeliveryOrderByPhone,
   generateDeliveryOrderCode,
   saveDeliveryOrder,
+  validateDeliveryEmail,
   validateDeliveryPhone,
   validateSchedule,
   type DeliveryAddress,
@@ -72,6 +73,7 @@ const DeliveryCheckoutPage = () => {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [sendViaWhatsApp, setSendViaWhatsApp] = useState(true);
   const [schedule, setSchedule] = useState(false);
@@ -132,6 +134,7 @@ const DeliveryCheckoutPage = () => {
   // pedido mais recente daquele telefone. Sem tela de cadastro nem
   // login; o cliente pode corrigir qualquer campo preenchido.
   const autofilledPhoneRef = useRef("");
+  const emailEditedRef = useRef(false);
   const [autofilled, setAutofilled] = useState(false);
 
   const handlePhoneChange = (value: string) => {
@@ -145,6 +148,9 @@ const DeliveryCheckoutPage = () => {
     if (!last) return;
     autofilledPhoneRef.current = digits;
     setName(last.customerName);
+    if (last.customerEmail && !emailEditedRef.current) {
+      setEmail(last.customerEmail);
+    }
     if (last.address) {
       setAddress({
         cep: last.address.cep ?? "",
@@ -253,6 +259,8 @@ const DeliveryCheckoutPage = () => {
     if (name.trim().length < 3) nextErrors.name = "Informe seu nome.";
     const phoneError = validateDeliveryPhone(phone);
     if (phoneError) nextErrors.phone = phoneError;
+    const emailError = validateDeliveryEmail(email);
+    if (emailError) nextErrors.email = emailError;
 
     if (mode === "entrega") {
       if (address.cep.replace(/\D/g, "").length !== 8) nextErrors.cep = "Informe o CEP.";
@@ -316,6 +324,7 @@ const DeliveryCheckoutPage = () => {
       }),
       customerName: name.trim(),
       customerPhone: phone.trim(),
+      customerEmail: email.trim() || undefined,
       mode,
       pickupStoreId: mode === "retirada" ? pickupStore?.id : undefined,
       pickupStoreName: mode === "retirada" ? pickupStore?.name : undefined,
@@ -514,6 +523,33 @@ const DeliveryCheckoutPage = () => {
                       className={FIELD_CLASS}
                     />
                   {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
+                </div>
+                <div>
+                  <Label htmlFor="delivery-email" className={LABEL_CLASS}>E-mail (opcional)</Label>
+                  <Input
+                    id="delivery-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => {
+                      emailEditedRef.current = true;
+                      setEmail(e.target.value);
+                      if (errors.email) {
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.email;
+                          return next;
+                        });
+                      }
+                    }}
+                    placeholder="voce@email.com"
+                    inputMode="email"
+                    autoComplete="email"
+                    className={FIELD_CLASS}
+                  />
+                  {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Para receber a confirmação do pedido.
+                  </p>
                 </div>
                 <div>
                   <Label htmlFor="delivery-notes" className={LABEL_CLASS}>Alguma observação?</Label>

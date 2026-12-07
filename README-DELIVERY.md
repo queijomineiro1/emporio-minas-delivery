@@ -17,10 +17,10 @@ e não foi alterado por esta versão.
   cupom (reutiliza os cupons já cadastrados no Supabase), subtotal,
   taxa de entrega e total.
 - Checkout do delivery em `/delivery/checkout`, sem login e sem CPF:
-  nome, telefone com validação, observação do pedido, opção de enviar
-  no WhatsApp, agendamento com data e hora, endereço só na entrega e
-  pagamento em Dinheiro (com campo de troco), Cartão na maquininha ou
-  Online.
+  nome, telefone com validação, e-mail opcional, observação do pedido,
+  opção de enviar no WhatsApp, agendamento com data e hora, endereço só
+  na entrega e pagamento em Dinheiro (com campo de troco), Cartão na
+  maquininha ou Online.
 - Confirmação em `/delivery/sucesso`: pedido com status Solicitado, resumo
   completo, botão para enviar o pedido no WhatsApp e botão para copiar
   o texto do pedido. Nenhum envio é feito automaticamente.
@@ -614,3 +614,15 @@ inventado; sem dados para calcular, o bloco não aparece.
   data futura em até 7 dias, inclusive um dia em que a loja de
   retirada está fechada (ex.: domingo na CLN 115); a validação do
   agendamento não confere o horário da loja.
+
+## E-mail opcional no checkout (07/12/2026)
+
+O checkout ganhou o campo "E-mail (opcional)", junto de nome e
+telefone, com a ajuda "Para receber a confirmação do pedido". O
+formato só é validado quando o campo é preenchido; vazio não bloqueia
+o pedido. O endereço fica guardado no pedido (`customerEmail`, no
+localStorage) e aparece no detalhe do pedido e no detalhe do cliente
+em Clientes quando existe. No cadastro silencioso, digitar um telefone
+com pedido anterior que tenha e-mail preenche o campo, sem sobrescrever
+um e-mail já digitado manualmente. Nenhum e-mail é enviado por enquanto:
+o envio será configurado depois da subida para o domínio.

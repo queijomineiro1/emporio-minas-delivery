@@ -17,13 +17,14 @@ import { formatBRL } from "@/config/delivery";
 // (quando houver) e, sem telefone, pelo nome normalizado. Os números
 // da tabela (nº de pedidos, total gasto, último pedido, ticket médio)
 // são sempre recalculados a partir dos pedidos salvos neste navegador
-// (localStorage). Nada é inventado: sem e-mail no pedido, o e-mail
-// aparece como "—"; sem data de cadastro, mostra-se a data do
-// primeiro pedido do cliente.
+// (localStorage). Nada é inventado: o e-mail opcional só aparece no
+// detalhe quando foi informado em algum pedido; sem data de cadastro,
+// mostra-se a data do primeiro pedido do cliente.
 interface DeliveryCustomer {
   key: string;
   name: string;
   phone: string;
+  email?: string;
   firstOrder: string;
   orders: number;
   totalSpent: number;
@@ -62,12 +63,14 @@ export function buildDeliveryCustomers(orders: DeliveryOrder[]): DeliveryCustome
       existing.totalSpent += o.total;
       existing.lastOrder = o.createdAt;
       existing.averageTicket = existing.totalSpent / existing.orders;
+      if (o.customerEmail) existing.email = o.customerEmail;
       existing.deliveryOrders.push(o);
     } else {
       map.set(key, {
         key,
         name: o.customerName,
         phone: o.customerPhone,
+        email: o.customerEmail,
         firstOrder: o.createdAt,
         orders: 1,
         totalSpent: o.total,
@@ -94,7 +97,8 @@ export default function AdminCustomersPage() {
   const filtered = rows.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.phone.includes(search)
+      c.phone.includes(search) ||
+      c.email?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -162,6 +166,12 @@ export default function AdminCustomersPage() {
           </DialogHeader>
           {detailCustomer && (
             <div className="space-y-4 text-sm">
+              <div className="space-y-1">
+                <p><span className="text-xs text-muted-foreground">Telefone: </span>{detailCustomer.phone || "—"}</p>
+                {detailCustomer.email && (
+                  <p><span className="text-xs text-muted-foreground">E-mail: </span>{detailCustomer.email}</p>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <div><p className="text-xs text-muted-foreground">Pedidos (delivery)</p><p className="font-medium">{detailCustomer.orders}</p></div>
                 <div><p className="text-xs text-muted-foreground">Total gasto</p><p className="font-medium">{formatBRL(detailCustomer.totalSpent)}</p></div>

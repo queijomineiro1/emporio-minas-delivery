@@ -126,6 +126,8 @@ export interface DeliveryOrder {
   items: DeliveryOrderItem[];
   customerName: string;
   customerPhone: string;
+  /** E-mail opcional informado no checkout, para confirmação futura. */
+  customerEmail?: string;
   mode: DeliveryMode;
   /** Loja de retirada escolhida (só na retirada). Pedidos antigos
    *  não têm o campo: o painel mostra o endereço único da época. */
@@ -184,6 +186,16 @@ export function validateDeliveryPhone(phone: string): string | null {
   const subscriber = digits.slice(2);
   if (/^0+$/.test(subscriber) || subscriber === "900000000" || subscriber === "90000000") {
     return "Telefone inválido. Confira o número digitado.";
+  }
+  return null;
+}
+
+/** Valida o e-mail opcional; vazio é aceito e não bloqueia o pedido. */
+export function validateDeliveryEmail(email: string): string | null {
+  const value = email.trim();
+  if (!value) return null;
+  if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return "E-mail inválido. Confira o endereço digitado ou deixe o campo vazio.";
   }
   return null;
 }

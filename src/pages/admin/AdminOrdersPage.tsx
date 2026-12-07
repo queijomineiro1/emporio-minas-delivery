@@ -785,6 +785,9 @@ export default function AdminOrdersPage() {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <Detail label="Cliente" value={deliveryDetail.customerName} />
                 <Detail label="Telefone" value={deliveryDetail.customerPhone} mono />
+                {deliveryDetail.customerEmail && (
+                  <Detail label="E-mail" value={deliveryDetail.customerEmail} />
+                )}
                 <Detail label="Data" value={new Date(deliveryDetail.createdAt).toLocaleString("pt-BR")} />
                 <Detail label="Modo" value={deliveryDetail.mode === "entrega" ? "Entrega" : "Retirada no local"} />
                 <Detail label="Pagamento" value={DELIVERY_PAYMENT_LABELS[deliveryDetail.paymentMethod]} />
