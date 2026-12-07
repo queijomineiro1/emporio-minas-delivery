@@ -22,6 +22,7 @@ import OffersPopup from "@/components/OffersPopup";
 import DeliverySideCart from "@/components/DeliverySideCart";
 import DeliveryLoadingScreen from "@/components/DeliveryLoadingScreen";
 import CutoffNotice from "@/components/delivery/CutoffNotice";
+import MobileCartButton from "@/components/delivery/MobileCartButton";
 import RegionSelector from "@/components/delivery/RegionSelector";
 import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
 import ProductDetailModal from "@/components/delivery/ProductDetailModal";
@@ -144,6 +145,13 @@ const Index = () => {
 
       {/* 8. Official Black Espresso Footer */}
       <Footer />
+
+      {/* Respiro no fim da página para o botão fixo do carrinho
+          não tapar o rodapé no mobile. */}
+      <div className="h-24 bg-[#0c0c0c] md:hidden" aria-hidden="true" />
+
+      {/* Carrinho fixo no rodapé, centralizado e só no mobile. */}
+      <MobileCartButton cartCount={cartCount} cartBounce={cartBounce} />
 
       {/* Pop-up de ofertas (primeira visita da sessão) */}
       <OffersPopup offers={offers} onSelect={setOfferProduct} />
