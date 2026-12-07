@@ -23,7 +23,7 @@ export default function PickupStoreSelector() {
         Escolha a loja para retirar seu pedido
       </p>
       <div
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+        className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3"
         role="radiogroup"
         aria-label="Loja de retirada"
       >
@@ -36,7 +36,7 @@ export default function PickupStoreSelector() {
               role="radio"
               aria-checked={selected}
               onClick={() => setPickupStoreId(store.id)}
-              className={`rounded-2xl border-2 p-4 text-left transition-colors ${
+              className={`rounded-2xl border-2 p-3 sm:p-4 text-left shadow-sm transition-colors ${
                 selected
                   ? "border-[#C98D1B] bg-[#C98D1B]/10"
                   : "border-[#EAE2D5] bg-white hover:border-[#D9CFC0]"

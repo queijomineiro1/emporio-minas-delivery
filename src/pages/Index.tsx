@@ -1,4 +1,5 @@
-// Página inicial do delivery: hero (vídeo) -> cartão da loja ->
+// Página inicial do delivery: cartão da loja -> aviso de corte ->
+// região e escolha da loja de retirada -> hero (vídeo) ->
 // cardápio com o painel "Seu Pedido" fixo à direita no desktop.
 // "Descubra nossos sabores" e o banner "Tem mais que queijo, tem
 // história" começam ocultos e voltam pelo painel (aba Vitrine das
@@ -64,20 +65,22 @@ const Index = () => {
       <Header cartCount={cartCount} cartBounce={cartBounce} />
 
       <main>
-        {/* 2. Responsive Hero Section (ANEXO 02 Desktop / ANEXO 03 Mobile) */}
-        <HeroSection />
+        {/* 2. Cartão da loja logo abaixo do seletor
+            Entrega/Retirada do cabeçalho. O respiro compensa a
+            margem negativa do cartão, pensada para sobrepor o
+            hero quando ele vinha antes. */}
+        <div className="pt-10 md:pt-12">
+          <StoreCard />
+        </div>
 
-        {/* 2.1. Cartão da loja: logo, nome, Aberto/Fechado, cidade,
-            taxa, Mais informações, estrelas e WhatsApp */}
-        <StoreCard />
-
-        {/* 2.2. Aviso vermelho de corte do lote (pedidos até as 12h
+        {/* 2.1. Aviso vermelho de corte do lote (pedidos até as 12h
             entram no lote do dia; depois, só na manhã seguinte).
             Editável no painel (Definições > Opções de Entrega). */}
         <CutoffNotice />
 
-        {/* 2.2b. "Onde você está?" (versão leve, 04/12/2026): campo
-            opcional de região, sem travar a vitrine. Ajuda a
+        {/* 2.2. "Onde você está?" (versão leve, 04/12/2026): campo
+            opcional de região, sem travar a vitrine. Fica acima do
+            hero para a escolha aparecer sem rolar a página. Ajuda a
             pré-selecionar a loja mais perto e a preencher o
             endereço no checkout. Editável no painel
             (Definições > Lojas). */}
@@ -86,12 +89,18 @@ const Index = () => {
         </div>
 
         {/* 2.3. Escolha da loja de retirada, quando o modo é
-            Retirada: as 3 lojas ativas como cartões. */}
+            Retirada: as 3 lojas ativas como cartões, também acima
+            do hero e da dobra. */}
         {mode === "retirada" && (
-          <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 mt-6">
+          <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 mt-4">
             <PickupStoreSelector />
           </div>
         )}
+
+        {/* 2.4. Hero (vídeo), depois da escolha de região/loja. */}
+        <div className="mt-6">
+          <HeroSection />
+        </div>
 
         {/* 3. Categories: Descubra nossos sabores (filtra o cardápio).
             Oculto por padrão; volta na aba Vitrine das Definições. */}

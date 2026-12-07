@@ -4,7 +4,8 @@
 // informações", 5 estrelas vazias com (0) — sem avaliação inventada
 // — e botão de WhatsApp (círculo verde) no canto direito.
 // "Mais informações" abre um modal com horário, formas de
-// pagamento, pedido mínimo, tempo estimado e endereço.
+// pagamento, pedido mínimo, tempo estimado (quando configurado)
+// e endereço.
 import { useState } from "react";
 import { Clock, MapPin, MessageCircle, Star, Truck } from "lucide-react";
 import {
@@ -147,7 +148,11 @@ export default function StoreCard() {
                   : " · Pagamento online em breve"}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div
+              className={`grid gap-4 ${
+                estimatedMinutes > 0 ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60]">
                   Pedido mínimo
@@ -156,16 +161,16 @@ export default function StoreCard() {
                   {formatBRL(settings.minimumOrder)}
                 </p>
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60]">
-                  Tempo estimado
-                </p>
-                <p className="mt-1 text-[#1A1613] font-medium">
-                  {estimatedMinutes > 0
-                    ? `${estimatedMinutes} min`
-                    : "A confirmar"}
-                </p>
-              </div>
+              {estimatedMinutes > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60]">
+                    Tempo estimado
+                  </p>
+                  <p className="mt-1 text-[#1A1613] font-medium">
+                    {estimatedMinutes} min
+                  </p>
+                </div>
+              )}
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60] flex items-center gap-1.5">

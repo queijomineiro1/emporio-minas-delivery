@@ -393,6 +393,10 @@ export function maskPhoneDisplay(digits: string): string {
 }
 
 export interface DeliverySettings {
+  /** Versão das configurações salvas no navegador. A versão 2
+   *  corrige horários antigos achatados das lojas (ver
+   *  asPickupStores); edições novas do painel já nascem nela. */
+  settingsVersion: number;
   storeName: string;
   /** Lojas de retirada (3, da arte "Visite nossas lojas"). A loja
    *  escolhida é a fonte da verdade do endereço de retirada; os
@@ -527,6 +531,8 @@ export function randomLoadingPhrase(phrases: string[]): string {
 }
 
 export const DELIVERY_CONFIG: DeliverySettings = {
+  settingsVersion: 2,
+
   // Nome apresentado nas telas do delivery.
   storeName: "Empório Minas Delivery",
 
@@ -1179,6 +1185,15 @@ function asPickupStore(value: unknown, fallback: PickupStore): PickupStore {
   };
 }
 
+function sameStoreHours(a: StoreHours, b: StoreHours): boolean {
+  return (
+    a.weekdayOpen === b.weekdayOpen &&
+    a.weekdayClose === b.weekdayClose &&
+    a.sundayOpen === b.sundayOpen &&
+    a.sundayClose === b.sundayClose
+  );
+}
+
 /**
  * As lojas de retirada. MIGRAÇÃO: quando ainda não há lojas salvas
  * (painel antigo, endereço único), a loja SQSW 300 nasce do
@@ -1187,16 +1202,54 @@ function asPickupStore(value: unknown, fallback: PickupStore): PickupStore {
  * preservada — e as outras duas entram com os padrões da arte.
  * Depois que as lojas existem, o endereço antigo não vence mais
  * sobre a escolha: as lojas são a fonte da verdade.
+ *
+ * O padrão de cada loja salva é resolvido pelo ID (não pela
+ * posição na lista). Configurações antigas, anteriores à versão
+ * 2, podiam trazer as 3 lojas com o horário da SQSW 105 repetido;
+ * nesse caso específico, os horários conhecidos voltam aos
+ * padrões de cada loja. Edições salvas já na versão 2 são
+ * respeitadas mesmo se o painel igualar os horários de propósito.
  */
 function asPickupStores(
   value: unknown,
   partial: Partial<DeliverySettings>
 ): PickupStore[] {
   const defaults = defaultPickupStores();
+  const defaultsById = new Map(defaults.map((store) => [store.id, store]));
   if (Array.isArray(value) && value.length > 0) {
-    return value.map((v, i) =>
-      asPickupStore(v, defaults[i] || defaults[defaults.length - 1])
+    const parsed = value.map((v, i) => {
+      const savedId =
+        isRecord(v) && typeof v.id === "string" ? v.id.trim() : "";
+      return asPickupStore(
+        v,
+        defaultsById.get(savedId) ||
+          defaults[i] ||
+          defaults[defaults.length - 1]
+      );
+    });
+
+    const legacySettings = !(
+      typeof partial.settingsVersion === "number" &&
+      partial.settingsVersion >= 2
     );
+    const sqsw105 = defaultsById.get("sqsw-105");
+    const flattenedLegacyHours =
+      legacySettings &&
+      sqsw105 !== undefined &&
+      defaults.every((fallback) => {
+        const saved = parsed.find((store) => store.id === fallback.id);
+        return saved !== undefined && sameStoreHours(saved.hours, sqsw105.hours);
+      });
+
+    if (flattenedLegacyHours) {
+      return parsed.map((store) => {
+        const fallback = defaultsById.get(store.id);
+        return fallback
+          ? { ...store, hours: { ...fallback.hours } }
+          : store;
+      });
+    }
+    return parsed;
   }
   return defaults.map((d) => {
     if (d.id !== "sqsw-300") return { ...d, hours: { ...d.hours } };
@@ -1255,6 +1308,7 @@ function mergeSettings(partial: Partial<DeliverySettings>): DeliverySettings {
   const merged: DeliverySettings = {
     ...DEFAULT_DELIVERY_SETTINGS,
     ...partial,
+    settingsVersion: 2,
     storeName: asText(partial.storeName, DEFAULT_DELIVERY_SETTINGS.storeName),
     pickupAddressLabel: asText(
       partial.pickupAddressLabel,
