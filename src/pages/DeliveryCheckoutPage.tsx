@@ -294,7 +294,7 @@ const DeliveryCheckoutPage = () => {
       toast({
         title: "Pagamento online indisponível",
         description:
-          "O pagamento online ainda não foi conectado nesta cópia. Escolha Dinheiro ou Cartão na maquininha.",
+          "O pagamento online ainda não está disponível. Escolha Dinheiro ou Cartão na maquininha para concluir o pedido.",
         variant: "destructive",
       });
       return;
@@ -807,10 +807,9 @@ const DeliveryCheckoutPage = () => {
                 )}
                 {paymentMethod === "online" && (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                    O pagamento online ainda não foi conectado nesta cópia do
-                    delivery. A conexão com o Mercado Pago será feita com a
-                    cliente, como combinado. Por enquanto, escolha Dinheiro ou
-                    Cartão na maquininha para concluir o pedido.
+                    O pagamento online ainda não está disponível. Por enquanto,
+                    escolha Dinheiro ou Cartão na maquininha para concluir o
+                    pedido.
                   </p>
                 )}
               </section>

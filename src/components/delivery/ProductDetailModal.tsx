@@ -243,7 +243,7 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
                   onChange={(e) => setObservation(e.target.value)}
                   rows={2}
                   maxLength={200}
-                  placeholder="Ex.: tirar a embalagem, ponto da carne, deixar na portaria…"
+                  placeholder="Ex.: tirar a embalagem, deixar na portaria, entregar sem campainha…"
                   className="w-full max-w-full rounded-xl border border-[#D9CFC0] bg-white px-3 py-2 text-sm text-[#1A1613] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#C98D1B] resize-none"
                 />
               </div>
