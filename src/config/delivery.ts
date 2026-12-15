@@ -780,6 +780,64 @@ export function isBeforeCutoff(
   return now.getHours() < settings.cutoffHour;
 }
 
+/**
+ * Janela da entrega programada da tarde, quando ela está escrita
+ * no texto configurado do aviso de corte (ex.: "entregues hoje à
+ * tarde, entre 14h e 18h"). Não há campo separado para essa
+ * janela: ela só é exibida se existir nessa configuração, para
+ * checkout e sucesso falarem a mesma coisa sem inventar horário.
+ */
+export function scheduledAfternoonWindowLabel(
+  settings: DeliverySettings
+): string | null {
+  const text = cutoffNoticeText(settings);
+  if (!text) return null;
+
+  const windowPattern =
+    /\b(?:entre|das|de)\s+(\d{1,2})(?:(?::|h)(\d{2}))?h?\s*(?:e|às|as|a|-|–|—)\s*(\d{1,2})(?:(?::|h)(\d{2}))?h?\b/i;
+  const sentences = text
+    .split(/[.!?;]+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const candidates = sentences
+    .map((sentence) => ({ sentence, match: sentence.match(windowPattern) }))
+    .filter(
+      (candidate): candidate is { sentence: string; match: RegExpMatchArray } =>
+        candidate.match !== null
+    );
+  const chosen =
+    candidates.find((candidate) => /tarde/i.test(candidate.sentence)) ||
+    (candidates.length === 1 &&
+    !/manhã|noite/i.test(candidates[0].sentence)
+      ? candidates[0]
+      : null);
+  if (!chosen) return null;
+
+  const [, startHourText, startMinuteText, endHourText, endMinuteText] =
+    chosen.match;
+  const startHour = Number(startHourText);
+  const startMinute = Number(startMinuteText || "0");
+  const endHour = Number(endHourText);
+  const endMinute = Number(endMinuteText || "0");
+  const valid =
+    startHour >= 0 &&
+    startHour <= 23 &&
+    endHour >= 0 &&
+    endHour <= 23 &&
+    startMinute >= 0 &&
+    startMinute <= 59 &&
+    endMinute >= 0 &&
+    endMinute <= 59 &&
+    startHour * 60 + startMinute < endHour * 60 + endMinute;
+  if (!valid) return null;
+
+  const start = shortHour(
+    `${startHour}:${String(startMinute).padStart(2, "0")}`
+  );
+  const end = shortHour(`${endHour}:${String(endMinute).padStart(2, "0")}`);
+  return `entre ${start} e ${end}`;
+}
+
 /** "sexta-feira, 04/12": dia da semana por extenso + dia/mês. */
 export function formatDayDate(date: Date): string {
   const weekday = date.toLocaleDateString("pt-BR", { weekday: "long" });
@@ -845,10 +903,12 @@ export function nextPickupLabel(
 
 /**
  * Prazo estimado da entrega, conforme o tipo e o horário.
- * Programada: antes do corte, "hoje à tarde"; depois, "amanhã de
- * manhã". Imediata: "hoje, a qualquer hora". Com agendamento, o
- * prazo é a data agendada. O dia vem por extenso ("sexta-feira,
- * 04/12") para não deixar dúvida sobre qual dia é.
+ * Programada: antes do corte, "hoje à tarde" (com a janela do
+ * aviso de corte, quando configurada); depois, "amanhã de manhã".
+ * Imediata: "hoje, a qualquer hora". Com agendamento, o prazo é a
+ * data agendada. O dia vem por extenso ("sexta-feira, 04/12")
+ * para não deixar dúvida sobre qual dia é. Checkout e sucesso
+ * usam esta mesma função, então a previsão não muda entre telas.
  */
 export function deliveryEstimateLabel(
   settings: DeliverySettings,
@@ -862,9 +922,11 @@ export function deliveryEstimateLabel(
       : `Receba hoje, a qualquer hora (${formatDayDate(now)})`;
   }
   if (scheduled) return "Entrega na data agendada";
-  return isBeforeCutoff(settings, now)
-    ? `Receba hoje à tarde (${formatDayDate(now)})`
-    : `Receba amanhã de manhã (${formatDayDate(addDays(now, 1))})`;
+  if (!isBeforeCutoff(settings, now)) {
+    return `Receba amanhã de manhã (${formatDayDate(addDays(now, 1))})`;
+  }
+  const windowLabel = scheduledAfternoonWindowLabel(settings);
+  return `Receba hoje à tarde${windowLabel ? `, ${windowLabel}` : ""} (${formatDayDate(now)})`;
 }
 
 /**

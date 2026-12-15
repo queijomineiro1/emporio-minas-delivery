@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Search, SlidersHorizontal, Grid3X3, List, X } from "lucide-react";
+import { Search, SlidersHorizontal, Grid3X3, List, X, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -38,9 +38,13 @@ const ShopPage = () => {
   const { cartCount, cartBounce, addItem } = useCart();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { data: result } = useProducts({ perPage: 200 });
-  const { data: dbCategories = [] } = useCategories();
+  const { data: result, isPending: productsPending } = useProducts({ perPage: 200 });
+  const { data: dbCategories = [], isPending: categoriesPending } = useCategories();
   const allProducts = result?.data ?? [];
+  // Enquanto produtos/categorias ainda não chegaram, a página
+  // mostra carregamento. O estado vazio só aparece depois da
+  // consulta terminar e realmente não haver resultado.
+  const isLoading = productsPending || categoriesPending;
 
   // Filter state — init from URL
   const [search, setSearch] = useState(searchParams.get("q") || "");
@@ -156,6 +160,12 @@ const ShopPage = () => {
           Categorias
         </h3>
         <div className="space-y-2.5">
+          {isLoading && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground font-sans-body">
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+              Carregando categorias...
+            </p>
+          )}
           {filterCategories.map((cat) => (
             <label key={cat.slug} className="flex items-center gap-2.5 cursor-pointer group">
               <Checkbox
@@ -302,12 +312,42 @@ const ShopPage = () => {
                   </div>
                 </div>
 
-                <p className="text-xs text-muted-foreground mt-3 font-sans-body">
-                  Exibindo {Math.min(visibleCount, filtered.length)} de {filtered.length} produto{filtered.length !== 1 ? "s" : ""}
+                <p className="text-xs text-muted-foreground mt-3 font-sans-body" aria-live="polite">
+                  {isLoading
+                    ? "Carregando produtos..."
+                    : `Exibindo ${Math.min(visibleCount, filtered.length)} de ${filtered.length} produto${filtered.length !== 1 ? "s" : ""}`}
                 </p>
               </div>
 
-              {filtered.length === 0 ? (
+              {isLoading ? (
+                <div
+                  className="bg-background rounded-2xl p-12 shadow-sm text-center"
+                  role="status"
+                  aria-live="polite"
+                  aria-label="Carregando produtos"
+                >
+                  <Loader2
+                    size={32}
+                    className="mx-auto mb-4 animate-spin text-secondary"
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-serif-display text-xl text-foreground mb-2">
+                    Carregando produtos...
+                  </h2>
+                  <p className="font-sans-body text-sm text-muted-foreground">
+                    Só um instantinho, estamos buscando os sabores de Minas.
+                  </p>
+                  <div className="mx-auto mt-8 grid max-w-2xl grid-cols-2 gap-4 sm:grid-cols-4" aria-hidden="true">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <div key={index} className="space-y-3">
+                        <div className="aspect-square animate-pulse rounded-2xl bg-muted" />
+                        <div className="h-3 animate-pulse rounded-full bg-muted" />
+                        <div className="mx-auto h-3 w-2/3 animate-pulse rounded-full bg-muted" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="bg-background rounded-2xl p-12 shadow-sm text-center">
                   <h2 className="font-serif-display text-xl text-foreground mb-2">
                     Nenhum sabor encontrado.
