@@ -44,6 +44,7 @@ import AdminDefinitionsPage from "./pages/admin/AdminDefinitionsPage";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import ScrollToTop from "@/components/ScrollToTop";
+import BackButton from "@/components/delivery/BackButton";
 
 const queryClient = new QueryClient();
 
@@ -102,6 +103,9 @@ const App = () => (
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          {/* Botão de voltar em todas as páginas do cliente
+              (o painel administrativo fica de fora). */}
+          <BackButton />
           <CookieBanner />
         </CartProvider>
         </DeliveryProvider>

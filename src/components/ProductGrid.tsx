@@ -3,7 +3,7 @@
 // própria página (sem navegar para /loja) e modal de produto ao
 // clicar no card ou em ADICIONAR. Sem link para página de produto.
 import { useMemo, useState } from "react";
-import { LayoutGrid, List, Plus } from "lucide-react";
+import { Heart, LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ProductCard from "./ProductCard";
 import ProductDetailModal from "./delivery/ProductDetailModal";
@@ -13,6 +13,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { isProductOnOffer } from "@/lib/offers";
+import { useFavorites } from "@/lib/favorites";
 import type { Category, Product, SelectedAddon } from "@/types";
 
 interface ProductGridProps {
@@ -34,6 +35,16 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function categoryLabel(slug: string): string {
   return CATEGORY_LABELS[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1);
+}
+
+// Busca sem diferenciar acentos nem maiúsculas: "canastra",
+// "Canastra" e "cânastra" encontram o mesmo produto.
+function normalizeSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 const ProductGrid = ({
@@ -60,6 +71,10 @@ const ProductGrid = ({
   // Visualização do cardápio: grade (cartões) ou lista (linha),
   // no modelo do delivery digital. Só vale nesta sessão.
   const [view, setView] = useState<"grid" | "list">("grid");
+  // Barra de pesquisa de produtos (pedido da Nila): filtra o
+  // cardápio na mesma página, junto com a categoria/favoritos.
+  const [searchQuery, setSearchQuery] = useState("");
+  const { favoriteIds, isFavorite, toggleFavorite } = useFavorites();
 
   const selectedCategory = selectedCategoryProp ?? internalCategory;
 
@@ -92,21 +107,50 @@ const ProductGrid = ({
     });
   }, [allProducts, activeCategories]);
 
+  // Pesquisa por nome, descrição, peso e nome da categoria.
+  const searchedProducts = useMemo(() => {
+    const query = normalizeSearch(searchQuery);
+    if (!query) return allProducts;
+    const categoryName = (slug: string) =>
+      categories.find((c) => c.slug === slug)?.name ?? categoryLabel(slug);
+    return allProducts.filter((p) =>
+      normalizeSearch(
+        [p.name, p.description, p.short_description, p.weight, categoryName(p.category_id)]
+          .filter(Boolean)
+          .join(" "),
+      ).includes(query),
+    );
+  }, [allProducts, categories, searchQuery]);
+
   const groups = useMemo(
     () =>
       categories
         .map((cat) => ({
           category: cat,
-          products: allProducts.filter((p) => p.category_id === cat.slug),
+          products: searchedProducts.filter((p) => p.category_id === cat.slug),
         }))
         .filter((g) => g.products.length > 0),
-    [categories, allProducts],
+    [categories, searchedProducts],
   );
 
+  // Aba "Favoritos": mesma lista agrupada, só com os produtos
+  // favoritados pelo cliente neste navegador.
   const visibleGroups =
     selectedCategory === "todas"
       ? groups
-      : groups.filter((g) => g.category.slug === selectedCategory);
+      : selectedCategory === "favoritos"
+        ? groups
+            .map((g) => ({
+              ...g,
+              products: g.products.filter((p) => favoriteIds.includes(p.id)),
+            }))
+            .filter((g) => g.products.length > 0)
+        : groups.filter((g) => g.category.slug === selectedCategory);
+
+  const visibleCount = visibleGroups.reduce(
+    (sum, g) => sum + g.products.length,
+    0,
+  );
 
   const handleSelectCategory = (slug: string) => {
     if (onSelectCategory) onSelectCategory(slug);
@@ -186,6 +230,49 @@ const ProductGrid = ({
           </div>
         </div>
 
+        {/* Barra de pesquisa de produtos (pedido da Nila): bem
+            visível no celular e no computador, sem abrir o teclado
+            sozinha. Filtra junto com a categoria/favoritos. */}
+        <div className="mb-6">
+          <label htmlFor="busca-produtos" className="sr-only">
+            Pesquisar produtos
+          </label>
+          <div className="relative">
+            <Search
+              size={20}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#786C60]"
+            />
+            <input
+              id="busca-produtos"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar queijo, doce, cachaça..."
+              enterKeyHint="search"
+              autoComplete="off"
+              className="w-full rounded-full border-2 border-[#D9CFC0] bg-white py-3.5 pl-12 pr-12 text-base text-[#1A1613] shadow-sm placeholder:text-[#786C60] focus:border-[#C98D1B] focus:outline-none focus:ring-2 focus:ring-[#C98D1B]/40"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar pesquisa"
+                className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#786C60] transition-colors hover:bg-[#F5EFEB] hover:text-[#1A1613]"
+              >
+                <X size={17} />
+              </button>
+            )}
+          </div>
+          {searchQuery.trim() && (
+            <p className="mt-2 pl-4 text-xs font-semibold text-[#786C60]" aria-live="polite">
+              {visibleCount === 1
+                ? "1 produto encontrado"
+                : `${visibleCount} produtos encontrados`}
+            </p>
+          )}
+        </div>
+
         {/* Filtro de categorias: bolinhas com ícone e o texto abaixo,
             no modelo do delivery digital (pedido do Cristiano). */}
         <div
@@ -218,6 +305,45 @@ const ProductGrid = ({
               }`}
             >
               Todas
+            </span>
+          </button>
+          {/* Aba Favoritos (pedido da Nila), no mesmo modelo das
+              categorias, com a quantidade favoritada. */}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedCategory === "favoritos"}
+            onClick={() => handleSelectCategory("favoritos")}
+            className="flex flex-col items-center gap-1.5 w-[72px] sm:w-[84px] shrink-0 group"
+          >
+            <span
+              className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border flex items-center justify-center transition-all shadow-sm ${
+                selectedCategory === "favoritos"
+                  ? "border-[#C91F26] ring-2 ring-[#C91F26] bg-[#C91F26]/10"
+                  : "border-[#EAE2D5] group-hover:border-[#C91F26]/60"
+              }`}
+            >
+              <Heart
+                size={26}
+                aria-hidden="true"
+                className={
+                  selectedCategory === "favoritos"
+                    ? "fill-[#C91F26] text-[#C91F26]"
+                    : "text-[#C91F26]"
+                }
+              />
+              {favoriteIds.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C91F26] px-1 text-[10px] font-bold text-white shadow">
+                  {favoriteIds.length}
+                </span>
+              )}
+            </span>
+            <span
+              className={`text-[11px] sm:text-xs font-semibold text-center leading-tight ${
+                selectedCategory === "favoritos" ? "text-[#1A1613]" : "text-[#786C60]"
+              }`}
+            >
+              Favoritos
             </span>
           </button>
           {categories.map((cat) => {
@@ -255,6 +381,33 @@ const ProductGrid = ({
           })}
         </div>
 
+        {/* Nenhum produto na aba/busca atual */}
+        {visibleGroups.length === 0 && (
+          <div className="rounded-2xl border border-[#EAE2D5] bg-white px-6 py-10 text-center shadow-sm">
+            <Heart size={32} aria-hidden="true" className="mx-auto mb-3 text-[#C91F26]" />
+            <p className="font-serif-display text-lg font-bold text-[#1A1613]">
+              {selectedCategory === "favoritos" && !searchQuery.trim()
+                ? "Você ainda não tem favoritos"
+                : "Nenhum produto encontrado"}
+            </p>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-[#786C60]">
+              {selectedCategory === "favoritos" && !searchQuery.trim()
+                ? "Toque no coração de um produto para guardar ele aqui e pedir de novo rapidinho."
+                : "Tente outra palavra ou limpe a pesquisa para ver o cardápio inteiro."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                handleSelectCategory("todas");
+              }}
+              className="mt-5 rounded-full bg-[#1A1613] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#C98D1B]"
+            >
+              Ver o cardápio
+            </button>
+          </div>
+        )}
+
         {/* Produtos agrupados por categoria */}
         {visibleGroups.map((group) => (
           <div key={group.category.slug} id={`categoria-${group.category.slug}`} className="mb-10 scroll-mt-24 last:mb-0">
@@ -284,12 +437,12 @@ const ProductGrid = ({
                   const outOfStock = product.stock <= 0;
                   const hasSale = product.sale_price != null && Number(product.sale_price) > 0;
                   return (
-                    <li key={product.id}>
+                    <li key={product.id} className="flex items-center">
                       <button
                         type="button"
                         onClick={() => setDetailProduct(product)}
                         disabled={outOfStock}
-                        className="w-full flex items-center gap-3 sm:gap-4 p-3 sm:p-4 text-left hover:bg-[#FAF7F2] transition-colors disabled:opacity-75"
+                        className="flex-1 min-w-0 flex items-center gap-3 sm:gap-4 p-3 sm:p-4 text-left hover:bg-[#FAF7F2] transition-colors disabled:opacity-75"
                       >
                         <span className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EAE2D5] flex items-center justify-center p-1 shrink-0">
                           <img
@@ -349,6 +502,26 @@ const ProductGrid = ({
                         >
                           <Plus size={18} />
                         </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(product.id)}
+                        aria-label={
+                          isFavorite(product.id)
+                            ? `Remover ${product.name} dos favoritos`
+                            : `Adicionar ${product.name} aos favoritos`
+                        }
+                        aria-pressed={isFavorite(product.id)}
+                        className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-[#F5EFEB] hover:text-[#C91F26]"
+                      >
+                        <Heart
+                          size={18}
+                          className={
+                            isFavorite(product.id)
+                              ? "fill-[#C91F26] text-[#C91F26]"
+                              : ""
+                          }
+                        />
                       </button>
                     </li>
                   );

@@ -12,7 +12,7 @@
 // da tela (desktop e mobile). O X de fechar é só o do Dialog
 // (o componente base já renderiza um); não há X duplicado.
 import { useEffect, useState } from "react";
-import { Minus, Plus, ShoppingCart } from "lucide-react";
+import { Heart, Minus, Plus, ShoppingCart } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { addonsTotal, getProductAddonGroups } from "@/lib/addons";
+import { useFavorites } from "@/lib/favorites";
 import type { Product, SelectedAddon } from "@/types";
 
 interface ProductDetailModalProps {
@@ -54,6 +55,7 @@ const PLACEHOLDER_IMAGE = `${import.meta.env.BASE_URL}placeholder.svg`;
 
 const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuantity, initialObservation, initialAddons, onConfirm }: ProductDetailModalProps) => {
   const { addItem } = useCart();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const [quantity, setQuantity] = useState(1);
   const [observation, setObservation] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<SelectedAddon[]>([]);
@@ -130,13 +132,32 @@ const ProductDetailModal = ({ product, open, onOpenChange, onAdded, initialQuant
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md p-0 overflow-hidden rounded-2xl border border-[#D9CFC0] bg-[#FAF7F2] shadow-2xl max-h-[90dvh] flex flex-col">
+      <DialogContent
+        // Sem foco automático ao abrir: o Dialog focava o primeiro
+        // campo do modal (a observação) e o teclado do celular
+        // abria sozinho ao tocar em ADICIONAR. O cliente toca na
+        // observação quando quiser escrever.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        className="w-[calc(100vw-2rem)] max-w-md p-0 overflow-hidden rounded-2xl border border-[#D9CFC0] bg-[#FAF7F2] shadow-2xl max-h-[90dvh] flex flex-col"
+      >
         {/* Cabeçalho fixo. O X de fechar é o do Dialog (canto superior
             direito); não há um segundo X aqui. */}
-        <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-3 flex-shrink-0 min-w-0">
-          <DialogTitle className="text-lg sm:text-xl font-bold text-foreground font-serif-display leading-tight min-w-0 break-words pr-8">
+        <div className="px-5 sm:px-6 pt-5 sm:pt-6 pb-3 flex-shrink-0 min-w-0 flex items-start gap-2">
+          <DialogTitle className="flex-1 text-lg sm:text-xl font-bold text-foreground font-serif-display leading-tight min-w-0 break-words">
             {product.name}
           </DialogTitle>
+          <button
+            type="button"
+            onClick={() => toggleFavorite(product.id)}
+            aria-label={isFavorite(product.id) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            aria-pressed={isFavorite(product.id)}
+            className="mr-9 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D9CFC0] bg-white text-muted-foreground/70 transition-colors hover:text-[#C91F26]"
+          >
+            <Heart
+              size={17}
+              className={isFavorite(product.id) ? "fill-[#C91F26] text-[#C91F26]" : ""}
+            />
+          </button>
         </div>
 
         {/* Meio rolável: foto, peso, descrição, preço, adicionais e observação */}

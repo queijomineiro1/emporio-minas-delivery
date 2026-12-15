@@ -1,10 +1,11 @@
-import { useState, useRef } from "react";
+import { useRef } from "react";
 import { ShoppingCart, Heart, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import type { Product } from "@/types";
 import { isProductOnOffer } from "@/lib/offers";
 import { useCart } from "@/contexts/CartContext";
+import { useFavorites } from "@/lib/favorites";
 
 interface ProductCardProps {
   product: Product;
@@ -17,7 +18,10 @@ interface ProductCardProps {
 }
 
 const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
-  const [favorite, setFavorite] = useState(false);
+  // Favorito de verdade, guardado no navegador e visível na aba
+  // "Favoritos" do cardápio (antes o coração era só visual).
+  const { isFavorite, toggleFavorite: toggleFavoriteById } = useFavorites();
+  const favorite = isFavorite(product.id);
   const cardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const outOfStock = product.stock <= 0;
@@ -40,7 +44,7 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
 
   const toggleFavorite = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setFavorite((prev) => !prev);
+    toggleFavoriteById(product.id);
   };
 
   const handleCardClick = () => {
@@ -69,6 +73,7 @@ const ProductCard = ({ product, onAdd, onSelect }: ProductCardProps) => {
           <button
             onClick={toggleFavorite}
             aria-label={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            aria-pressed={favorite}
             className="p-1 rounded-full text-muted-foreground/60 hover:text-[#C91F26] transition-colors ml-auto"
           >
             <Heart
