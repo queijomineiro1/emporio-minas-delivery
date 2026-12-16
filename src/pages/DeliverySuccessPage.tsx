@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock, Copy, Check, MessageCircle, ShoppingBag } from "lucide-react";
+import { CheckCircle2, Clock, Copy, Check, MessageCircle, Navigation, ShoppingBag } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import { useToast } from "@/hooks/use-toast";
-import { formatBRL, orderEstimateLabel } from "@/config/delivery";
+import { formatBRL, orderEstimateLabel, storeMapsUrl } from "@/config/delivery";
 import {
   buildDeliveryOrderText,
   buildWhatsAppUrl,
@@ -100,9 +100,21 @@ const DeliverySuccessPage = () => {
                 </p>
                 {order.mode === "retirada" &&
                   (order.pickupStoreAddress || settings.pickupAddress) && (
-                    <p className="text-sm text-[#4A4036]">
-                      {order.pickupStoreAddress || settings.pickupAddress}
-                    </p>
+                    <>
+                      <p className="text-sm text-[#4A4036]">
+                        {order.pickupStoreAddress || settings.pickupAddress}
+                      </p>
+                      <a
+                        href={storeMapsUrl(
+                          order.pickupStoreAddress || settings.pickupAddress
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#D9CFC0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1A1613] hover:border-[#C98D1B]"
+                      >
+                        <Navigation size={13} /> Como chegar
+                      </a>
+                    </>
                   )}
                 {order.mode === "entrega" && order.deliveryType && (
                   <p className="text-sm text-[#4A4036]">
@@ -152,8 +164,12 @@ const DeliverySuccessPage = () => {
                   <span>{formatBRL(order.subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-[#786C60]">
-                  <span>Taxa de entrega</span>
-                  <span>{formatBRL(order.deliveryFee)}</span>
+                  <span>{order.mode === "retirada" ? "Retirada" : "Taxa de entrega"}</span>
+                  <span>
+                    {order.mode === "retirada"
+                      ? "Sem taxa"
+                      : formatBRL(order.deliveryFee)}
+                  </span>
                 </div>
                 {order.discount > 0 && (
                   <div className="flex justify-between text-[#786C60]">

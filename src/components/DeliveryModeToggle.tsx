@@ -1,5 +1,6 @@
 import { Store, Truck } from "lucide-react";
 import { useDelivery } from "@/contexts/DeliveryContext";
+import { composeStoreAddressLabel, shortStoreName } from "@/config/delivery";
 
 interface Props {
   variant?: "compact" | "full";
@@ -11,7 +12,7 @@ interface Props {
  * carrinho e no checkout do delivery.
  */
 const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
-  const { mode, setMode, settings, badgeStatus } = useDelivery();
+  const { mode, setMode, settings, badgeStatus, badgeStore, pickupStore } = useDelivery();
 
   const options = [
     { value: "entrega" as const, label: "Entrega", icon: Truck },
@@ -41,7 +42,9 @@ const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {mode === "retirada"
-            ? settings.pickupAddressLabel
+            ? pickupStore
+              ? `Retirada em ${pickupStore.name} · ${composeStoreAddressLabel(pickupStore)}`
+              : settings.pickupAddressLabel
             : settings.deliveryAreaLabel}
         </p>
       </div>
@@ -73,6 +76,7 @@ const DeliveryModeToggle = ({ variant = "compact" }: Props) => {
         </button>
       ))}
       <span className="hidden md:inline pl-1 pr-2 text-[11px] text-[#786C60]">
+        {badgeStore ? `${shortStoreName(badgeStore)} · ` : ""}
         {badgeStatus.label}
       </span>
     </div>

@@ -10,7 +10,9 @@ import { useDelivery } from "@/contexts/DeliveryContext";
 import { cutoffNoticeText } from "@/config/delivery";
 
 export default function CutoffNotice() {
-  const { settings } = useDelivery();
+  const { settings, mode } = useDelivery();
+  // Quem vai retirar não precisa do aviso do lote de entrega.
+  if (mode === "retirada") return null;
   if (!settings.showCutoffNotice) return null;
   const text = cutoffNoticeText(settings);
   if (!text) return null;

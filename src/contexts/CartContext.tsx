@@ -1,8 +1,13 @@
-import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import type { Product, CartItem, SelectedAddon } from "@/types";
 import { cartLineKey, lineUnitPrice } from "@/lib/addons";
+import {
+  clearSavedCartItems,
+  loadCartItems,
+  saveCartItems,
+} from "@/lib/cartStorage";
 
 interface AppliedCoupon {
   id: number;
@@ -28,6 +33,8 @@ interface CartContextValue {
   /** Troca os adicionais de uma linha (edição no modal do produto). */
   setItemAddons: (productId: number, addons: SelectedAddon[], lineKey?: string) => void;
   clearCart: () => void;
+  /** Grava o carrinho atual no navegador na hora (navegação). */
+  persistCart: () => void;
   triggerBounce: () => void;
   applyCoupon: (code: string) => Promise<string | null>;
   removeCoupon: () => void;
@@ -41,39 +48,47 @@ export function useCart() {
   return ctx;
 }
 
-const DELIVERY_FEE = 12.90;
-const FREE_DELIVERY_THRESHOLD = 150;
-const STORAGE_KEY = "emporio-cart";
-
-function loadCartFromStorage(): CartItem[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCartToStorage(items: CartItem[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch { /* storage full – ignore */ }
-}
-
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>(loadCartFromStorage);
+  const [items, setItemsState] = useState<CartItem[]>(loadCartItems);
   const [cartBounce, setCartBounce] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const { toast } = useToast();
+  const itemsRef = useRef(items);
 
-  // Persist to localStorage on every change
+  // Toda mudança grava na hora, além do efeito abaixo. Assim,
+  // clicar em "Continuar Comprando" e voltar para a vitrine não
+  // depende de um efeito posterior para preservar os itens.
+  const setItems = useCallback<Dispatch<SetStateAction<CartItem[]>>>((updater) => {
+    setItemsState((prev) => {
+      const next =
+        typeof updater === "function"
+          ? (updater as (prev: CartItem[]) => CartItem[])(prev)
+          : updater;
+      itemsRef.current = next;
+      saveCartItems(next);
+      return next;
+    });
+  }, []);
+
+  const persistCart = useCallback(() => {
+    saveCartItems(itemsRef.current);
+  }, []);
+
   useEffect(() => {
-    saveCartToStorage(items);
+    itemsRef.current = items;
+    saveCartItems(items);
   }, [items]);
+
+  useEffect(() => {
+    const persist = () => saveCartItems(itemsRef.current);
+    window.addEventListener("pagehide", persist);
+    window.addEventListener("beforeunload", persist);
+    return () => {
+      window.removeEventListener("pagehide", persist);
+      window.removeEventListener("beforeunload", persist);
+    };
+  }, []);
 
   // Sincroniza produtos salvos no carrinho com os dados mais recentes do banco (preço, sale_price, estoque)
   useEffect(() => {
@@ -108,7 +123,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           );
         }
       });
-  }, []);
+  }, [setItems]);
 
   const triggerBounce = useCallback(() => {
     setCartBounce(true);
@@ -163,7 +178,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return [...prev, { product, quantity, observation: cleanObservation, addons: cleanAddons, key }];
     });
     triggerBounce();
-  }, [triggerBounce, toast]);
+  }, [setItems, triggerBounce, toast]);
 
   // Localiza a linha: pela chave (produto + adicionais) quando há
   // uma; sem chave, pela primeira linha do produto (carrinhos
@@ -180,7 +195,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         matchLine(i, productId, lineKey) ? { ...i, observation: cleanObservation } : i
       )
     );
-  }, []);
+  }, [setItems]);
 
   const setItemAddons = useCallback((productId: number, addons: SelectedAddon[], lineKey?: string) => {
     const cleanAddons = addons.filter((a) => a.quantity > 0);
@@ -191,11 +206,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           : i
       )
     );
-  }, []);
+  }, [setItems]);
 
   const removeItem = useCallback((productId: number, lineKey?: string) => {
     setItems((prev) => prev.filter((i) => !matchLine(i, productId, lineKey)));
-  }, []);
+  }, [setItems]);
 
   const updateQuantity = useCallback((productId: number, quantity: number, lineKey?: string) => {
     if (quantity <= 0) {
@@ -218,12 +233,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         matchLine(i, productId, lineKey) ? { ...i, quantity } : i
       );
     });
-  }, [toast]);
+  }, [setItems, toast]);
 
   const clearCart = useCallback(() => {
-    setItems([]);
+    itemsRef.current = [];
+    setItemsState([]);
     setAppliedCoupon(null);
-    localStorage.removeItem(STORAGE_KEY);
+    clearSavedCartItems();
   }, []);
 
   // ── Coupon logic ──
@@ -300,10 +316,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items, cartCount, cartBounce, subtotal, deliveryFee, discount, total,
       appliedCoupon, couponLoading,
-      addItem, removeItem, updateQuantity, setItemObservation, setItemAddons, clearCart, triggerBounce,
+      addItem, removeItem, updateQuantity, setItemObservation, setItemAddons, clearCart, persistCart, triggerBounce,
       applyCoupon, removeCoupon,
     }),
-    [items, cartCount, cartBounce, subtotal, deliveryFee, discount, total, appliedCoupon, couponLoading, addItem, removeItem, updateQuantity, setItemObservation, clearCart, triggerBounce, applyCoupon, removeCoupon]
+    [items, cartCount, cartBounce, subtotal, deliveryFee, discount, total, appliedCoupon, couponLoading, addItem, removeItem, updateQuantity, setItemObservation, setItemAddons, clearCart, persistCart, triggerBounce, applyCoupon, removeCoupon]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

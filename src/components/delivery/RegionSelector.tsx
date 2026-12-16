@@ -9,10 +9,12 @@
 // por região, este campo vira o gancho das taxas por região.
 import { MapPin, X } from "lucide-react";
 import { useDelivery } from "@/contexts/DeliveryContext";
-import { regionStore } from "@/config/delivery";
+import { regionStore, shortStoreName } from "@/config/delivery";
 
 export default function RegionSelector() {
-  const { settings, mode, region, setRegion, setPickupStoreId } = useDelivery();
+  const { settings, mode, region, setRegion, pickupStore, setPickupStoreId } =
+    useDelivery();
+  const mappedStore = regionStore(settings, region);
   const regions = settings.regions ?? [];
 
   const handleChange = (value: string) => {
@@ -58,10 +60,23 @@ export default function RegionSelector() {
           </button>
         )}
       </div>
-      {region && (
-        <p className="mt-1.5 text-xs text-[#52463C]">
+      <p className="mt-1.5 text-xs leading-relaxed text-[#52463C]">
+        Na retirada, você escolhe onde buscar. Na entrega, sua região
+        ajuda a separar na loja mais perto e preencher o endereço.
+      </p>
+      {region && mappedStore && (
+        <p className="mt-1 text-xs font-medium text-[#52463C]">
           {mode === "retirada"
-            ? "Já deixamos a loja mais perto de você selecionada abaixo — pode trocar se quiser."
+            ? pickupStore?.id === mappedStore.id
+              ? `Loja mais perto da sua região selecionada: ${mappedStore.name}. Pode trocar abaixo.`
+              : `Você escolheu ${pickupStore?.name || "outra loja"}. A mais perto da sua região é ${mappedStore.name}; pode manter sua escolha ou trocar abaixo.`
+            : `Seu pedido sai da loja ${mappedStore.name}, a mais perto da sua região.`}
+        </p>
+      )}
+      {region && !mappedStore && (
+        <p className="mt-1 text-xs font-medium text-[#52463C]">
+          {mode === "retirada"
+            ? `Você pode retirar em ${pickupStore ? shortStoreName(pickupStore) : "uma das lojas"} ou trocar abaixo.`
             : "Vamos usar sua região para preencher o endereço no checkout."}
         </p>
       )}

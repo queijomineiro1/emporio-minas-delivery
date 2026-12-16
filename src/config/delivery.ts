@@ -178,19 +178,55 @@ function timeToMinutes(time: string): number | null {
   return hh * 60 + mm;
 }
 
-/** Intervalo de hoje de uma loja: domingo usa o bloco de domingo,
- *  os demais dias usam o bloco de segunda a sábado. Intervalo
- *  incompleto (só abertura ou só fechamento) = fechado. */
-function storeTodayInterval(
+/** Intervalo de uma loja numa data: domingo usa o bloco de
+ *  domingo, os demais dias usam o bloco de segunda a sábado.
+ *  Intervalo incompleto (só abertura ou só fechamento) = fechado. */
+function storeIntervalOnDate(
   store: PickupStore,
-  now: Date
+  date: Date
 ): { open: number; close: number } | null {
   const h = store.hours;
-  const sunday = now.getDay() === 0;
+  const sunday = date.getDay() === 0;
   const open = timeToMinutes(sunday ? h.sundayOpen : h.weekdayOpen);
   const close = timeToMinutes(sunday ? h.sundayClose : h.weekdayClose);
   if (open === null || close === null) return null;
   return { open, close };
+}
+
+function storeTodayInterval(
+  store: PickupStore,
+  now: Date
+): { open: number; close: number } | null {
+  return storeIntervalOnDate(store, now);
+}
+
+function storeOpenTimeOnDate(store: PickupStore, date: Date): string {
+  return date.getDay() === 0 ? store.hours.sundayOpen : store.hours.weekdayOpen;
+}
+
+function storeCloseTimeOnDate(store: PickupStore, date: Date): string {
+  return date.getDay() === 0 ? store.hours.sundayClose : store.hours.weekdayClose;
+}
+
+/** Próxima abertura da loja nos próximos 7 dias, para o texto
+ *  "Fechado · abre ..." não parar no "Fechado hoje" quando a
+ *  próxima abertura é amanhã ou no próximo dia útil da loja. */
+function nextStoreOpeningLabel(store: PickupStore, now: Date): string | null {
+  const current = now.getHours() * 60 + now.getMinutes();
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = new Date(now);
+    day.setDate(day.getDate() + offset);
+    const interval = storeIntervalOnDate(store, day);
+    if (!interval) continue;
+    if (offset === 0 && current >= interval.open) continue;
+    const hour = shortHour(storeOpenTimeOnDate(store, day));
+    if (!hour) continue;
+    if (offset === 0) return `abre às ${hour}`;
+    if (offset === 1) return `abre amanhã às ${hour}`;
+    const weekday = day.toLocaleDateString("pt-BR", { weekday: "long" });
+    return `abre ${weekday} às ${hour}`;
+  }
+  return null;
 }
 
 /** A loja está aberta agora, pelo horário DELA (não pelo horário
@@ -223,30 +259,49 @@ export function storeTodayHoursLabel(
 
 /**
  * Texto do selo de aberto/fechado de uma loja, pelo horário dela:
- * aberto → "Aberto agora · Hoje: 8h–20h"; fechado e ainda abre
- * hoje → "Fechado · abre às 8h"; fechado sem horário hoje →
- * "Fechado hoje"; fechado após o horário → "Fechado agora ·
- * Hoje: 8h–20h".
+ * aberto → "Aberto agora · fecha às 20h"; fechado → "Fechado ·
+ * abre às 8h" / "Fechado · abre amanhã às 8h". É o mesmo texto
+ * nos cartões de loja, no cabeçalho e em "Mais informações".
  */
 export function storeBadgeStatus(
   store: PickupStore,
   now: Date = new Date()
 ): { open: boolean; label: string } {
   const interval = storeTodayInterval(store, now);
-  if (!interval) return { open: false, label: "Fechado hoje" };
   const current = now.getHours() * 60 + now.getMinutes();
-  const today = storeTodayHoursLabel(store, now);
-  if (current < interval.open) {
-    const openHour = shortHour(
-      (now.getDay() === 0 ? store.hours.sundayOpen : store.hours.weekdayOpen) ||
-        ""
-    );
-    return { open: false, label: `Fechado · abre às ${openHour}` };
+  if (interval && current >= interval.open && current <= interval.close) {
+    const closeHour = shortHour(storeCloseTimeOnDate(store, now));
+    return {
+      open: true,
+      label: closeHour ? `Aberto agora · fecha às ${closeHour}` : "Aberto agora",
+    };
   }
-  if (current <= interval.close) {
-    return { open: true, label: `Aberto agora · Hoje: ${today}` };
-  }
-  return { open: false, label: `Fechado agora · Hoje: ${today}` };
+  const nextOpening = nextStoreOpeningLabel(store, now);
+  return {
+    open: false,
+    label: nextOpening ? `Fechado · ${nextOpening}` : "Fechado",
+  };
+}
+
+/** Status curto de uma loja para cartões e listas. */
+export function storeStatusLabel(
+  store: PickupStore,
+  now: Date = new Date()
+): string {
+  return storeBadgeStatus(store, now).label;
+}
+
+/** Nome curto da loja para botões e selos: "Asa Norte • CLN 115"
+ *  vira "CLN 115"; sem separador, usa a rua ou o nome inteiro. */
+export function shortStoreName(store: PickupStore): string {
+  const parts = store.name.split("•").map((part) => part.trim()).filter(Boolean);
+  return parts[parts.length - 1] || store.street || store.name;
+}
+
+/** Link de rota do Google Maps para um endereço de loja. Só usa o
+ *  endereço cadastrado; não estima distância nem tempo. */
+export function storeMapsUrl(address: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 }
 
 /** Endereço completo de uma loja, montado dos campos estruturados. */
@@ -1584,6 +1639,44 @@ export function deliveryFeeLabel(
   const fee = deliveryFeeFor(subtotal, mode, settings, deliveryType);
   if (fee === 0) return "Grátis";
   return formatBRL(fee);
+}
+
+/**
+ * Base do pedido mínimo: produtos depois do desconto, sem contar
+ * a taxa de entrega. Carrinho, painel lateral e checkout usam a
+ * mesma regra, então entrar direto no checkout não libera um
+ * pedido que o carrinho bloquearia só porque a taxa empurrou o
+ * total para cima do mínimo.
+ */
+export function minimumOrderBase(subtotal: number, discount = 0): number {
+  return Math.max(subtotal - discount, 0);
+}
+
+export function minimumOrderShortfall(
+  settings: DeliverySettings,
+  subtotal: number,
+  discount = 0
+): number {
+  if (settings.minimumOrder <= 0) return 0;
+  return Math.max(settings.minimumOrder - minimumOrderBase(subtotal, discount), 0);
+}
+
+export function isBelowMinimumOrder(
+  settings: DeliverySettings,
+  subtotal: number,
+  discount = 0
+): boolean {
+  return minimumOrderShortfall(settings, subtotal, discount) > 0;
+}
+
+export function minimumOrderMessage(
+  settings: DeliverySettings,
+  subtotal: number,
+  discount = 0
+): string | null {
+  const shortfall = minimumOrderShortfall(settings, subtotal, discount);
+  if (shortfall <= 0) return null;
+  return `Pedido mínimo de ${formatBRL(settings.minimumOrder)} em produtos. Faltam ${formatBRL(shortfall)} para continuar.`;
 }
 
 /** A loja está aberta agora? Usa o horário do dia (aba Horário das

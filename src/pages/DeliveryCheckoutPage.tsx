@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Banknote, Clock, CreditCard, MessageCircle, Store, Truck } from "lucide-react";
+import { ArrowLeft, Banknote, Clock, CreditCard, MapPin, MessageCircle, Navigation, Store, Truck } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import Header from "@/components/Header";
@@ -18,7 +18,14 @@ import {
   deliveryFeeLabel,
   formatBRL,
   formatPhoneDisplay,
+  isBelowMinimumOrder,
+  minimumOrderMessage,
+  orderEstimateLabel,
   regionNeighborhood,
+  regionStore,
+  shortStoreName,
+  storeMapsUrl,
+  storeStatusLabel,
   type DeliveryType,
 } from "@/config/delivery";
 import {
@@ -230,6 +237,20 @@ const DeliveryCheckoutPage = () => {
 
   const deliveryFee = deliveryFeeFor(subtotal, mode, settings, deliveryType);
   const total = Math.max(subtotal + deliveryFee - discount, 0);
+  const originStore = mode === "entrega" ? regionStore(settings, region) : null;
+  const belowMinimumOrder = isBelowMinimumOrder(settings, subtotal, discount);
+  const minimumMessage = minimumOrderMessage(settings, subtotal, discount);
+  const summaryEstimate = orderEstimateLabel(settings, {
+    mode,
+    pickupStoreId: pickupStore?.id,
+    deliveryType,
+    scheduledAt: schedule ? scheduledAt || null : null,
+    createdAt: new Date().toISOString(),
+  });
+  const confirmLabel =
+    mode === "retirada" && pickupStore
+      ? `Confirmar pedido · retirar na ${shortStoreName(pickupStore)}`
+      : "Confirmar Pedido";
 
   useEffect(() => {
     if (items.length === 0 && !orderPlacedRef.current) {
@@ -276,8 +297,8 @@ const DeliveryCheckoutPage = () => {
       if (scheduleError) nextErrors.scheduledAt = scheduleError;
     }
 
-    if (settings.minimumOrder > 0 && total < settings.minimumOrder) {
-      nextErrors.minimum = `Pedido mínimo de ${formatBRL(settings.minimumOrder)}.`;
+    if (belowMinimumOrder && minimumMessage) {
+      nextErrors.minimum = minimumMessage;
     }
 
     setErrors(nextErrors);
@@ -381,15 +402,23 @@ const DeliveryCheckoutPage = () => {
               {/* Modo de entrega */}
               <section className={SECTION_CLASS}>
                 <h2 className="font-serif-display text-lg text-foreground mb-3">Como você quer receber?</h2>
-                <p className="flex items-center gap-2 text-sm text-foreground">
+                <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   {mode === "retirada" ? <Store size={16} /> : <Truck size={16} />}
-                  {mode === "retirada" ? "Retirada no local" : "Entrega"}
+                  {mode === "retirada"
+                    ? pickupStore
+                      ? `Retirada no local · ${pickupStore.name}`
+                      : "Retirada no local"
+                    : "Entrega"}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Para trocar o modo, use o seletor no topo da página.
+                  Para trocar o modo, use o seletor no topo da página.{" "}
                   {mode === "retirada"
-                    ? ` ${settings.pickupAddressLabel}`
-                    : ` ${settings.deliveryAreaLabel}`}
+                    ? pickupStore
+                      ? `${composeStoreAddress(pickupStore)} · ${storeStatusLabel(pickupStore)}`
+                      : "Escolha a loja de retirada abaixo."
+                    : originStore
+                      ? `Sai da loja ${originStore.name}.`
+                      : settings.deliveryAreaLabel}
                 </p>
                 {/* Retirada: escolha da loja (as 3 ativas). Sem loja
                     ativa, cai no endereço único antigo. */}
@@ -409,19 +438,18 @@ const DeliveryCheckoutPage = () => {
                     depende do corte do lote (padrão: 12h). */}
                 {mode === "entrega" && (
                   <>
-                    {/* Taxa da região escolhida na vitrine. Hoje a
-                        taxa é ÚNICA (não varia por região): a linha
-                        mostra os dois valores para aquela região e
-                        deixa claro que é taxa única por enquanto.
-                        Quando a Nila passar a tabela por região,
-                        este é o gancho das taxas por região. */}
+                    {/* Região escolhida na vitrine: mostra a loja
+                        de origem mapeada e os valores das duas
+                        entregas para o cliente comparar. */}
                     {region && (
                       <p className="mt-4 text-xs text-muted-foreground">
-                        Entrega para {region}: programada{" "}
+                        Entrega para {region}
+                        {originStore ? ` · sai da loja ${originStore.name}` : ""}:
+                        programada{" "}
                         {formatBRL(deliveryFeeFor(subtotal, "entrega", settings, "programada"))}
                         {" · "}imediata{" "}
                         {formatBRL(deliveryFeeFor(subtotal, "entrega", settings, "imediata"))}
-                        {" — taxa única por enquanto."}
+                        .
                       </p>
                     )}
                     <div className="mt-4 space-y-2" role="radiogroup" aria-label="Tipo de entrega">
@@ -589,11 +617,22 @@ const DeliveryCheckoutPage = () => {
                       <p className="text-sm text-foreground pl-6">
                         {composeStoreAddress(pickupStore)}
                       </p>
+                      <p className="flex items-center gap-1.5 pl-6 text-xs font-semibold text-muted-foreground">
+                        <Clock size={13} /> {storeStatusLabel(pickupStore)}
+                      </p>
                       {pickupStore.whatsapp && (
                         <p className="text-sm text-[#2E7D32]">
                           WhatsApp da loja: {formatPhoneDisplay(pickupStore.whatsapp)}
                         </p>
                       )}
+                      <a
+                        href={storeMapsUrl(composeStoreAddress(pickupStore))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#D9CFC0] bg-white px-3 py-1.5 text-xs font-semibold text-foreground hover:border-[#C98D1B]"
+                      >
+                        <Navigation size={13} /> Como chegar
+                      </a>
                     </>
                   ) : (
                     <p className="flex items-start gap-2 text-sm text-foreground">
@@ -891,6 +930,48 @@ const DeliveryCheckoutPage = () => {
                   })}
                 </div>
 
+                <div className="mb-5 rounded-xl border border-[#E7DCC6] bg-[#FFF8E7] p-3 text-sm">
+                  {mode === "retirada" ? (
+                    <>
+                      <p className="flex items-start gap-2 font-semibold text-foreground">
+                        <Store size={16} className="mt-0.5 shrink-0 text-[#C98D1B]" />
+                        {pickupStore
+                          ? `Retirada em ${pickupStore.name}`
+                          : "Retirada no local"}
+                      </p>
+                      {pickupStore && (
+                        <p className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
+                          <MapPin size={13} className="mt-0.5 shrink-0" />
+                          {composeStoreAddress(pickupStore)}
+                        </p>
+                      )}
+                      {pickupStore && (
+                        <a
+                          href={storeMapsUrl(composeStoreAddress(pickupStore))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#C98D1B] hover:underline"
+                        >
+                          <Navigation size={13} /> Como chegar
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <p className="flex items-start gap-2 font-semibold text-foreground">
+                      <Truck size={16} className="mt-0.5 shrink-0 text-[#C98D1B]" />
+                      {originStore
+                        ? `Sai da loja ${originStore.name}`
+                        : "Entrega no endereço informado"}
+                    </p>
+                  )}
+                  {summaryEstimate && (
+                    <p className="mt-2 flex items-start gap-2 text-xs font-medium text-foreground">
+                      <Clock size={13} className="mt-0.5 shrink-0 text-[#C98D1B]" />
+                      Previsão: {summaryEstimate}
+                    </p>
+                  )}
+                </div>
+
                 <div className="space-y-3 border-t border-border pt-4 text-sm">
                   <div className="flex gap-2">
                     <Input
@@ -929,8 +1010,14 @@ const DeliveryCheckoutPage = () => {
                     <span>{formatBRL(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Taxa de entrega</span>
-                    <span>{deliveryFeeLabel(subtotal, mode, settings, deliveryType)}</span>
+                    <span className="text-muted-foreground">
+                      {mode === "retirada" ? "Retirada" : "Taxa de entrega"}
+                    </span>
+                    <span>
+                      {mode === "retirada"
+                        ? "Sem taxa"
+                        : deliveryFeeLabel(subtotal, mode, settings, deliveryType)}
+                    </span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between">
@@ -945,16 +1032,20 @@ const DeliveryCheckoutPage = () => {
                   <p className="text-xs text-muted-foreground">
                     {cartCount} {cartCount === 1 ? "item" : "itens"} no pedido.
                   </p>
-                  {errors.minimum && <p className="text-xs text-destructive">{errors.minimum}</p>}
+                  {(minimumMessage || errors.minimum) && (
+                    <p className="rounded-xl bg-[#FDECEC] px-3 py-2 text-xs font-semibold text-[#7C1D1D]">
+                      {minimumMessage || errors.minimum}
+                    </p>
+                  )}
                 </div>
 
                 <Button
                   type="button"
                   onClick={handleConfirm}
-                  disabled={processing || paymentMethod === "online"}
-                  className="mt-6 w-full rounded-full bg-primary py-3.5 text-base font-semibold text-primary-foreground hover:bg-wood-light"
+                  disabled={processing || paymentMethod === "online" || belowMinimumOrder}
+                  className="mt-6 h-auto w-full whitespace-normal rounded-full bg-primary px-4 py-3.5 text-center text-base font-semibold leading-tight text-primary-foreground hover:bg-wood-light"
                 >
-                  {processing ? "Confirmando..." : "Confirmar Pedido"}
+                  {processing ? "Confirmando..." : confirmLabel}
                 </Button>
                 <p className="mt-3 text-center text-xs text-muted-foreground">
                   O pedido fica com status Solicitado e o envio no WhatsApp é

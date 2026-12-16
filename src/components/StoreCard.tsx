@@ -7,7 +7,7 @@
 // pagamento, pedido mínimo, tempo estimado (quando configurado)
 // e endereço.
 import { useState } from "react";
-import { Clock, MapPin, MessageCircle, Star, Truck } from "lucide-react";
+import { Clock, MapPin, MessageCircle, Star, Store, Truck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -22,14 +22,19 @@ import {
   formatBRL,
   formatPhoneDisplay,
   formatStoreHours,
-  storeTodayHoursLabel,
+  regionStore,
+  shortStoreName,
+  storeBadgeStatus,
   todayHoursLabel,
   whatsappDigits,
 } from "@/config/delivery";
 import logo from "@/assets/logo-emporio-oficial.png";
 
 export default function StoreCard() {
-  const { settings, badgeStore, badgeStatus } = useDelivery();
+  const { settings, mode, region, pickupStore, badgeStore, badgeStatus } =
+    useDelivery();
+  const stores = activePickupStores(settings);
+  const nearestStore = regionStore(settings, region);
   const [infoOpen, setInfoOpen] = useState(false);
   const open = badgeStatus.open;
   const whatsappHref = `https://wa.me/${whatsappDigits(settings.whatsappNumber)}?text=${encodeURIComponent(
@@ -68,17 +73,53 @@ export default function StoreCard() {
               </span>
             </div>
 
+            {stores.length > 0 && (
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#52463C] sm:text-sm">
+                <Store size={14} className="shrink-0 text-[#C98D1B]" />
+                <span>
+                  {stores.length} {stores.length === 1 ? "loja" : "lojas"} em{" "}
+                  {settings.pickupCity}:{" "}
+                  {stores.map((store) => shortStoreName(store)).join(" · ")}
+                </span>
+              </p>
+            )}
+            {badgeStore && (
+              <p className="mt-1 text-xs font-medium text-[#786C60] sm:text-sm">
+                {mode === "retirada"
+                  ? "Retirada em"
+                  : nearestStore
+                    ? "Sai da loja"
+                    : "Horário da loja"}
+                :{" "}
+                <strong className="text-[#1A1613]">{badgeStore.name}</strong>
+                {" · "}
+                {badgeStatus.label}
+              </p>
+            )}
+
             <p className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs sm:text-sm text-[#52463C] mt-1">
               <MapPin size={13} className="text-[#C98D1B] shrink-0" />
               <span>{settings.pickupCity}</span>
               <span className="text-[#D9CFC0]">|</span>
-              <Truck size={13} className="text-[#C98D1B] shrink-0" />
-              <span>
-                Taxa de entrega a partir de{" "}
-                <strong className="text-[#1A1613]">
-                  {formatBRL(settings.deliveryFee)}
-                </strong>
-              </span>
+              {mode === "retirada" ? (
+                <>
+                  <Store size={13} className="text-[#C98D1B] shrink-0" />
+                  <span>
+                    <strong className="text-[#1A1613]">Retirada sem taxa</strong>
+                    {pickupStore ? ` em ${shortStoreName(pickupStore)}` : ""}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Truck size={13} className="text-[#C98D1B] shrink-0" />
+                  <span>
+                    Taxa de entrega a partir de{" "}
+                    <strong className="text-[#1A1613]">
+                      {formatBRL(settings.deliveryFee)}
+                    </strong>
+                  </span>
+                </>
+              )}
               <span className="text-[#D9CFC0]">|</span>
               <button
                 type="button"
@@ -124,17 +165,16 @@ export default function StoreCard() {
           <div className="space-y-4 text-sm">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60] flex items-center gap-1.5">
-                <Clock size={13} /> Horário de funcionamento
+                <Clock size={13} /> Horário
+                {badgeStore ? ` da loja ${shortStoreName(badgeStore)}` : " de funcionamento"}
               </p>
               <p className="mt-1 text-[#1A1613] font-medium">
                 {badgeStore ? formatStoreHours(badgeStore) : settings.openingHoursLabel}
               </p>
               <p className="text-xs text-[#786C60]">
-                Hoje:{" "}
                 {badgeStore
-                  ? storeTodayHoursLabel(badgeStore)
-                  : todayHoursLabel(settings)}{" "}
-                · {open ? "Aberto agora" : "Fechado agora"}
+                  ? `${badgeStore.name} · ${badgeStatus.label}`
+                  : `Hoje: ${todayHoursLabel(settings)} · ${open ? "Aberto agora" : "Fechado agora"}`}
               </p>
             </div>
             <div>
@@ -176,22 +216,55 @@ export default function StoreCard() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#786C60] flex items-center gap-1.5">
                 <MapPin size={13} /> Lojas de retirada
               </p>
-              {activePickupStores(settings).length > 0 ? (
-                <div className="mt-2 space-y-2">
-                  {activePickupStores(settings).map((store) => (
-                    <div key={store.id}>
-                      <p className="text-[#1A1613] font-medium">{store.name}</p>
-                      <p className="text-[#1A1613]">{composeStoreAddress(store)}</p>
-                      <p className="text-xs text-[#786C60] flex items-center gap-1">
-                        <Clock size={12} /> {formatStoreHours(store)}
-                      </p>
-                      {store.whatsapp && (
-                        <p className="text-xs text-[#786C60]">
-                          WhatsApp {formatPhoneDisplay(store.whatsapp)}
+              {stores.length > 0 ? (
+                <div className="mt-2 space-y-3">
+                  {stores.map((store) => {
+                    const status = storeBadgeStatus(store);
+                    const selected = pickupStore?.id === store.id;
+                    const nearest = nearestStore?.id === store.id;
+                    return (
+                      <div
+                        key={store.id}
+                        className="rounded-xl border border-[#EAE2D5] bg-[#FAF7F2] p-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-[#1A1613] font-medium">{store.name}</p>
+                          {selected && (
+                            <span className="rounded-full bg-[#2E7D32] px-2 py-0.5 text-[11px] font-bold text-white">
+                              Selecionada
+                            </span>
+                          )}
+                          {nearest && (
+                            <span className="rounded-full bg-[#FFF3D6] px-2 py-0.5 text-[11px] font-bold text-[#8B5E00] ring-1 ring-[#E7DCC6]">
+                              Mais perto de você
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[#1A1613]">{composeStoreAddress(store)}</p>
+                        <p
+                          className={`mt-1 flex items-center gap-1.5 text-xs font-semibold ${
+                            status.open ? "text-[#2E7D32]" : "text-[#C91F26]"
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              status.open ? "bg-[#2E7D32]" : "bg-[#C91F26]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {status.label}
                         </p>
-                      )}
-                    </div>
-                  ))}
+                        <p className="text-xs text-[#786C60] flex items-center gap-1">
+                          <Clock size={12} /> {formatStoreHours(store)}
+                        </p>
+                        {store.whatsapp && (
+                          <p className="text-xs text-[#786C60]">
+                            WhatsApp {formatPhoneDisplay(store.whatsapp)}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="mt-1 text-[#1A1613]">{settings.pickupAddress}</p>

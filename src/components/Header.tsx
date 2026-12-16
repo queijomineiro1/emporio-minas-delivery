@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import logo from "@/assets/logo-emporio-oficial.png";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
 import { useDelivery } from "@/contexts/DeliveryContext";
+import { shortStoreName } from "@/config/delivery";
 
 interface HeaderProps {
   cartCount: number;
@@ -18,7 +19,7 @@ interface HeaderProps {
 }
 
 const Header = ({ cartCount, cartBounce }: HeaderProps) => {
-  const { settings, badgeStatus } = useDelivery();
+  const { settings, badgeStatus, badgeStore } = useDelivery();
 
   return (
     <>
@@ -47,7 +48,10 @@ const Header = ({ cartCount, cartBounce }: HeaderProps) => {
               aria-hidden="true"
             />
             <Clock size={15} className="text-[#C98D1B] flex-shrink-0" />
-            <span className="truncate">{badgeStatus.label}</span>
+            <span className="truncate">
+              {badgeStore ? `${shortStoreName(badgeStore)} · ` : ""}
+              {badgeStatus.label}
+            </span>
             <span className="hidden md:inline text-white/50">· {settings.deliveryAreaLabel}</span>
           </span>
 

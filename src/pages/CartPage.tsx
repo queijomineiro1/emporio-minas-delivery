@@ -11,7 +11,13 @@ import { Plus, Minus, X, ShoppingBag, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
-import { deliveryFeeFor, deliveryFeeLabel, formatBRL } from "@/config/delivery";
+import {
+  deliveryFeeFor,
+  deliveryFeeLabel,
+  formatBRL,
+  isBelowMinimumOrder,
+  minimumOrderMessage,
+} from "@/config/delivery";
 import { lineUnitPrice } from "@/lib/addons";
 import type { SelectedAddon } from "@/types";
 import DeliveryModeToggle from "@/components/DeliveryModeToggle";
@@ -26,7 +32,7 @@ const CartPage = () => {
   const {
     items, cartCount, cartBounce, subtotal, discount,
     updateQuantity, removeItem, setItemObservation, setItemAddons,
-    appliedCoupon, couponLoading, applyCoupon, removeCoupon,
+    appliedCoupon, couponLoading, applyCoupon, removeCoupon, persistCart,
   } = useCart();
   const { mode, settings } = useDelivery();
   const [couponInput, setCouponInput] = useState("");
@@ -60,10 +66,10 @@ const CartPage = () => {
   // confirmado fica em src/config/delivery.ts.
   const deliveryFee = deliveryFeeFor(subtotal, mode, settings);
   const deliveryTotal = Math.max(subtotal + deliveryFee - discount, 0);
-  // Pedido mínimo do delivery: já verificado no checkout; aqui ele
-  // aparece antes, para o cliente não avançar sem saber.
-  const belowMinimumOrder =
-    settings.minimumOrder > 0 && deliveryTotal < settings.minimumOrder;
+  // Pedido mínimo: mesma regra do checkout, sobre produtos depois
+  // do desconto e sem contar a taxa de entrega.
+  const belowMinimumOrder = isBelowMinimumOrder(settings, subtotal, discount);
+  const minimumMessage = minimumOrderMessage(settings, subtotal, discount);
 
   const handleApplyCoupon = async () => {
     const message = await applyCoupon(couponInput);
@@ -301,9 +307,13 @@ const CartPage = () => {
                 <span className="text-foreground">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Taxa de entrega</span>
+                <span className="text-muted-foreground">
+                  {mode === "retirada" ? "Retirada" : "Taxa de entrega"}
+                </span>
                 <span className="text-foreground text-right">
-                  {deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
+                  {mode === "retirada" ? (
+                    <span className="font-medium">Sem taxa</span>
+                  ) : deliveryFeeLabel(subtotal, mode, settings) === "Grátis" ? (
                     <span className="text-accent font-medium">Grátis</span>
                   ) : (
                     formatPrice(deliveryFee)
@@ -337,14 +347,15 @@ const CartPage = () => {
               </p>
             )}
 
-            {belowMinimumOrder && (
-              <p className="text-xs text-destructive mt-3 font-sans-body">
-                Pedido mínimo de {formatBRL(settings.minimumOrder)}.
+            {belowMinimumOrder && minimumMessage && (
+              <p className="rounded-xl bg-[#FDECEC] px-3 py-2 text-xs font-semibold text-[#7C1D1D] mt-3 font-sans-body">
+                {minimumMessage}
               </p>
             )}
 
             <Link
               to="/"
+              onClick={persistCart}
               className="flex items-center gap-2 mt-5 text-sm text-muted-foreground hover:text-foreground transition-colors font-sans-body"
             >
               <ArrowLeft size={14} />

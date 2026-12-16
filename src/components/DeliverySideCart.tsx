@@ -10,7 +10,13 @@ import { Clock, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
-import { deliveryFeeFor, formatBRL } from "@/config/delivery";
+import {
+  deliveryFeeFor,
+  formatBRL,
+  isBelowMinimumOrder,
+  minimumOrderMessage,
+  shortStoreName,
+} from "@/config/delivery";
 import { lineUnitPrice } from "@/lib/addons";
 
 export default function DeliverySideCart() {
@@ -25,6 +31,11 @@ export default function DeliverySideCart() {
     settings.avgDeliveryMinutes > 0
       ? settings.avgDeliveryMinutes
       : settings.prepTimeMinutes;
+  const belowMinimum =
+    items.length > 0 && isBelowMinimumOrder(settings, subtotal, discount);
+  const minimumMessage = belowMinimum
+    ? minimumOrderMessage(settings, subtotal, discount)
+    : null;
 
   return (
     <aside className="hidden lg:block w-[340px] shrink-0 py-12 md:py-16">
@@ -50,7 +61,7 @@ export default function DeliverySideCart() {
               Tempo estimado:{" "}
               {estimatedMinutes > 0 ? `${estimatedMinutes} min` : "A confirmar"}
               {mode === "retirada"
-                ? ` · Retirada em ${pickupStore?.name || settings.pickupAddressLabel}`
+                ? ` · Retirada em ${pickupStore?.name || "loja selecionada"}`
                 : " · Entrega em Brasília"}
             </p>
           )}
@@ -145,17 +156,22 @@ export default function DeliverySideCart() {
             </span>
           </div>
           <div className="flex justify-between text-[#52463C]">
-            <span>Taxa de entrega</span>
+            <span>{mode === "retirada" ? "Retirada" : "Taxa de entrega"}</span>
             <span className="font-semibold text-[#1A1613]">
               {items.length === 0
                 ? "—"
                 : mode === "retirada"
-                  ? "Retirada no local"
+                  ? "Sem taxa"
                   : fee === 0
                     ? "Grátis"
                     : formatBRL(fee)}
             </span>
           </div>
+          {mode === "retirada" && pickupStore && items.length > 0 && (
+            <p className="text-[11px] text-[#786C60]">
+              Retirar em {pickupStore.name} ({shortStoreName(pickupStore)}).
+            </p>
+          )}
           {discount > 0 && (
             <div className="flex justify-between text-[#2E7D32]">
               <span>Desconto</span>
@@ -172,9 +188,14 @@ export default function DeliverySideCart() {
               escolhida no checkout.
             </p>
           )}
+          {minimumMessage && (
+            <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-[11px] font-semibold text-[#7C1D1D]">
+              {minimumMessage}
+            </p>
+          )}
           <Button
             onClick={() => navigate("/delivery/checkout")}
-            disabled={items.length === 0}
+            disabled={items.length === 0 || belowMinimum}
             className="w-full mt-2 rounded-full bg-[#1A1613] hover:bg-[#C98D1B] text-white font-bold uppercase tracking-wider text-xs py-6"
           >
             Finalizar Pedido
