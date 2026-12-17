@@ -7,7 +7,7 @@
 // (taxa promocional, taxa cheia, corte do lote e aviso vermelho),
 // Horário de Funcionamento (estilo Google Meu Negócio: um
 // intervalo por dia, sem turnos), Redes Sociais, Formas de
-// Pagamento (só Mercado Pago, como status) e Vitrine (seções da
+// Pagamento (configuração do Mercado Pago) e Vitrine (seções da
 // página inicial, que começam ocultas).
 // NÃO existem aqui: Template, Imagens, Notificações, Totem,
 // Segurança, APIs, SEO nem Lojas Filiais.
@@ -1341,14 +1341,14 @@ export default function AdminDefinitionsPage() {
               <CardTitle className="text-base">Formas de pagamento do delivery</CardTitle>
               <CardDescription>
                 Dinheiro (com troco) e cartão na maquininha funcionam no
-                checkout do delivery. O pagamento online depende do Mercado
-                Pago, que aparece sem conta conectada até ser configurado.
+                checkout do delivery. O pagamento online depende de configurar
+                o Mercado Pago nesta aba e de liberar/testar o checkout depois.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <p>Dinheiro (com troco) — habilitado no checkout do delivery.</p>
               <p>Cartão na maquininha — habilitado no checkout do delivery.</p>
-              <p>Online (Mercado Pago) — só status, sem campos de chave.</p>
+              <p>Online (Mercado Pago) — configure Public Key, Access Token e webhook abaixo.</p>
             </CardContent>
           </Card>
           <AdminMercadoPagoPage />
