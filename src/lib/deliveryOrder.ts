@@ -11,7 +11,7 @@ export type DeliveryPaymentMethod = "dinheiro" | "cartao_maquininha" | "online";
 export const DELIVERY_PAYMENT_LABELS: Record<DeliveryPaymentMethod, string> = {
   dinheiro: "Dinheiro",
   cartao_maquininha: "Cartão na maquininha",
-  online: "Online",
+  online: "Pix online",
 };
 
 export interface DeliveryOrderItem {
@@ -144,6 +144,9 @@ export interface DeliveryOrder {
   discount: number;
   total: number;
   paymentMethod: DeliveryPaymentMethod;
+  /** Pix online: pending/approved/rejected/cancelled/refunded/failed. */
+  paymentStatus?: string;
+  mpPaymentId?: string;
   changeFor?: string;
   notes?: string;
   scheduledAt: string | null;
@@ -265,7 +268,13 @@ export function buildDeliveryOrderText(order: DeliveryOrder): string {
   lines.push(`Taxa de entrega: ${formatBRL(order.deliveryFee)}`);
   if (order.discount > 0) lines.push(`Desconto: -${formatBRL(order.discount)}`);
   lines.push(`Total: ${formatBRL(order.total)}`);
-  lines.push(`Pagamento: ${DELIVERY_PAYMENT_LABELS[order.paymentMethod]}`);
+  lines.push(
+    `Pagamento: ${DELIVERY_PAYMENT_LABELS[order.paymentMethod]}${
+      order.paymentMethod === "online" && order.paymentStatus === "approved"
+        ? " pago"
+        : ""
+    }`
+  );
   if (order.paymentMethod === "dinheiro" && order.changeFor) {
     lines.push(`Troco para: ${order.changeFor}`);
   }

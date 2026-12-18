@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Banknote, Clock, CreditCard, MapPin, MessageCircle, Navigation, Store, Truck } from "lucide-react";
+import { ArrowLeft, Banknote, Check, Clock, Copy, CreditCard, MapPin, MessageCircle, Navigation, QrCode, RefreshCw, Store, Truck } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useDelivery } from "@/contexts/DeliveryContext";
 import Header from "@/components/Header";
@@ -41,6 +41,9 @@ import {
 } from "@/lib/deliveryOrder";
 import { lineUnitPrice } from "@/lib/addons";
 import PickupStoreSelector from "@/components/delivery/PickupStoreSelector";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { generatePixAttemptCode } from "@/lib/deliveryPix";
 
 const STATES = [
   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG",
@@ -50,7 +53,7 @@ const STATES = [
 const PAYMENT_OPTIONS: { id: DeliveryPaymentMethod; label: string; hint: string }[] = [
   { id: "dinheiro", label: "Dinheiro", hint: "Pagamento na entrega ou na retirada" },
   { id: "cartao_maquininha", label: "Cartão na maquininha", hint: "Pagamento na entrega ou na retirada" },
-  { id: "online", label: "Online", hint: "Pagamento online no pedido" },
+  { id: "online", label: "Pix online", hint: "Pague agora pelo Mercado Pago" },
 ];
 
 // Contraste do formulário (04/12/2026): o fundo creme da página
@@ -92,6 +95,11 @@ const DeliveryCheckoutPage = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState(false);
   const orderPlacedRef = useRef(false);
+  const [pixConfigured, setPixConfigured] = useState<boolean | null>(null);
+  const [pixAttempt, setPixAttempt] = useState<any | null>(null);
+  const [pixOpen, setPixOpen] = useState(false);
+  const [pixChecking, setPixChecking] = useState(false);
+  const [pixCopied, setPixCopied] = useState(false);
 
   const [address, setAddress] = useState<DeliveryAddress>({
     cep: "",
@@ -115,6 +123,20 @@ const DeliveryCheckoutPage = () => {
   const cepLookupRef = useRef("");
   const cepRequestRef = useRef(0);
   const numberInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.functions.invoke("mercadopago-public-config")
+      .then(({ data, error }) => {
+        if (alive) setPixConfigured(!error && Boolean((data as any)?.is_configured));
+      })
+      .catch(() => { if (alive) setPixConfigured(false); });
+    try {
+      const raw = localStorage.getItem("emporio-pending-pix");
+      if (raw) setPixAttempt(JSON.parse(raw));
+    } catch { /* sem retomada */ }
+    return () => { alive = false; };
+  }, []);
 
   // Região escolhida na vitrine ("Onde você está?"): quando há
   // região e o endereço ainda está vazio, sugere o bairro e a
@@ -248,9 +270,11 @@ const DeliveryCheckoutPage = () => {
     createdAt: new Date().toISOString(),
   });
   const confirmLabel =
-    mode === "retirada" && pickupStore
-      ? `Confirmar pedido · retirar na ${shortStoreName(pickupStore)}`
-      : "Confirmar Pedido";
+    paymentMethod === "online"
+      ? "Gerar Pix e pagar"
+      : mode === "retirada" && pickupStore
+        ? `Confirmar pedido · retirar na ${shortStoreName(pickupStore)}`
+        : "Confirmar Pedido";
 
   useEffect(() => {
     if (items.length === 0 && !orderPlacedRef.current) {
@@ -273,7 +297,7 @@ const DeliveryCheckoutPage = () => {
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (processing) return;
     const nextErrors: Record<string, string> = {};
 
@@ -282,6 +306,9 @@ const DeliveryCheckoutPage = () => {
     if (phoneError) nextErrors.phone = phoneError;
     const emailError = validateDeliveryEmail(email);
     if (emailError) nextErrors.email = emailError;
+    if (paymentMethod === "online" && !email.trim()) {
+      nextErrors.email = "Informe seu e-mail para pagar com Pix online.";
+    }
 
     if (mode === "entrega") {
       if (address.cep.replace(/\D/g, "").length !== 8) nextErrors.cep = "Informe o CEP.";
@@ -312,12 +339,64 @@ const DeliveryCheckoutPage = () => {
     }
 
     if (paymentMethod === "online") {
-      toast({
-        title: "Pagamento online indisponível",
-        description:
-          "O pagamento online ainda não está disponível. Escolha Dinheiro ou Cartão na maquininha para concluir o pedido.",
-        variant: "destructive",
-      });
+      if (!pixConfigured) {
+        toast({
+          title: "Pix online indisponível",
+          description: "O Mercado Pago ainda não está configurado. Escolha Dinheiro ou Cartão na maquininha.",
+          variant: "destructive",
+        });
+        return;
+      }
+      // Retoma a mesma cobrança pendente, sem gerar outra.
+      if (pixAttempt?.code && pixAttempt?.payment_id && pixAttempt?.payment_status === "pending") {
+        setPixOpen(true);
+        return;
+      }
+      setProcessing(true);
+      try {
+        const attemptCode = generatePixAttemptCode();
+        const { data, error } = await supabase.functions.invoke(
+          "delivery-mercadopago-create-payment",
+          { body: {
+            code: attemptCode,
+            customer: { name: name.trim(), phone: phone.trim(), email: email.trim() },
+            mode,
+            pickupStoreId: mode === "retirada" ? pickupStore?.id : undefined,
+            deliveryType: mode === "entrega" ? deliveryType : undefined,
+            address: mode === "entrega" ? address : undefined,
+            notes: notes.trim() || undefined,
+            scheduledAt: schedule ? scheduledAt : undefined,
+            couponCode: appliedCoupon?.code,
+            items: items.map((item) => ({
+              productId: item.product.id,
+              quantity: item.quantity,
+              observation: item.observation,
+              addons: (item.addons ?? []).map((a) => ({
+                name: a.name, price: a.price, quantity: a.quantity,
+              })),
+            })),
+          } },
+        );
+        if (error || !(data as any)?.success) {
+          throw new Error((data as any)?.error || "Pix online indisponível no momento. Tente outra forma de pagamento.");
+        }
+        const attempt = data as any;
+        setPixAttempt(attempt);
+        try { localStorage.setItem("emporio-pending-pix", JSON.stringify(attempt)); } catch { /* ignore */ }
+        if (attempt.payment_status === "approved") {
+          finishPixOrder(attempt);
+        } else {
+          setPixOpen(true);
+        }
+      } catch (err) {
+        toast({
+          title: "Não foi possível gerar o Pix",
+          description: err instanceof Error ? err.message : "Tente novamente ou escolha outra forma de pagamento.",
+          variant: "destructive",
+        });
+      } finally {
+        setProcessing(false);
+      }
       return;
     }
 
@@ -359,6 +438,7 @@ const DeliveryCheckoutPage = () => {
       discount,
       total,
       paymentMethod,
+      couponCode: appliedCoupon?.code,
       changeFor: paymentMethod === "dinheiro" && changeFor.trim() ? changeFor.trim() : undefined,
       notes: notes.trim() || undefined,
       scheduledAt: schedule ? scheduledAt : null,
@@ -373,6 +453,86 @@ const DeliveryCheckoutPage = () => {
     clearCart();
     navigate(`/delivery/sucesso?pedido=${code}`, { replace: true });
   };
+
+  const finishPixOrder = (attempt: any) => {
+    const order: DeliveryOrder = {
+      code: attempt.code,
+      status: "Solicitado",
+      items: attempt.items?.length ? attempt.items : items.map((item) => {
+        const unitPrice = lineUnitPrice(item.product, item.addons);
+        return {
+          productId: item.product.id, name: item.product.name, weight: item.product.weight,
+          quantity: item.quantity, unitPrice, totalPrice: unitPrice * item.quantity,
+          observation: item.observation,
+          addons: (item.addons ?? []).map((a) => ({ name: a.name, price: a.price, quantity: a.quantity })),
+        };
+      }),
+      customerName: name.trim(),
+      customerPhone: phone.trim(),
+      customerEmail: email.trim() || undefined,
+      mode,
+      pickupStoreId: mode === "retirada" ? pickupStore?.id : undefined,
+      pickupStoreName: mode === "retirada" ? (attempt.pickup_store?.name || pickupStore?.name) : undefined,
+      pickupStoreAddress: mode === "retirada" ? (attempt.pickup_store?.address || (pickupStore ? composeStoreAddress(pickupStore) : undefined)) : undefined,
+      pickupStoreWhatsapp: mode === "retirada" ? (attempt.pickup_store?.whatsapp || pickupStore?.whatsapp) : undefined,
+      deliveryType: mode === "entrega" ? deliveryType : undefined,
+      address: mode === "entrega" ? { ...address, cep: address.cep.trim() } : null,
+      subtotal: Number(attempt.subtotal ?? subtotal),
+      deliveryFee: Number(attempt.delivery_fee ?? deliveryFee),
+      discount: Number(attempt.discount ?? discount),
+      total: Number(attempt.total ?? total),
+      paymentMethod: "online",
+      paymentStatus: "approved",
+      mpPaymentId: String(attempt.payment_id),
+      couponCode: appliedCoupon?.code,
+      notes: notes.trim() || undefined,
+      scheduledAt: schedule ? scheduledAt : null,
+      sendViaWhatsApp,
+      createdAt: new Date().toISOString(),
+    };
+    saveDeliveryOrder(order);
+    try { localStorage.removeItem("emporio-pending-pix"); } catch { /* ignore */ }
+    setPixAttempt(null);
+    setPixOpen(false);
+    orderPlacedRef.current = true;
+    clearCart();
+    navigate(`/delivery/sucesso?pedido=${attempt.code}`, { replace: true });
+  };
+
+  const checkPixPayment = async (silent = false) => {
+    if (!pixAttempt?.code || !pixAttempt?.payment_id || pixChecking) return;
+    setPixChecking(true);
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "delivery-mercadopago-check-payment",
+        { body: { code: pixAttempt.code, payment_id: pixAttempt.payment_id } },
+      );
+      if (error || !(data as any)?.success) throw new Error((data as any)?.error || "Não foi possível conferir o pagamento agora.");
+      const result = data as any;
+      if (result.payment_status === "approved") {
+        toast({ title: "Pix aprovado!" });
+        finishPixOrder({ ...pixAttempt, ...result });
+      } else if (["rejected", "cancelled", "refunded", "failed"].includes(result.payment_status)) {
+        const next = { ...pixAttempt, payment_status: result.payment_status, status: result.status };
+        setPixAttempt(next);
+        try { localStorage.removeItem("emporio-pending-pix"); } catch { /* ignore */ }
+        if (!silent) toast({ title: "Pix não aprovado", description: "Você pode gerar um novo Pix ou escolher outra forma de pagamento.", variant: "destructive" });
+      } else if (!silent) {
+        toast({ title: "Ainda aguardando o Pix", description: "Se você já pagou, aguarde alguns segundos e verifique de novo." });
+      }
+    } catch (err) {
+      if (!silent) toast({ title: "Não foi possível conferir", description: err instanceof Error ? err.message : "Tente de novo em instantes.", variant: "destructive" });
+    } finally {
+      setPixChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!pixOpen || pixAttempt?.payment_status !== "pending") return;
+    const timer = window.setInterval(() => { void checkPixPayment(true); }, 5000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pixOpen, pixAttempt?.code, pixAttempt?.payment_status]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
@@ -553,7 +713,7 @@ const DeliveryCheckoutPage = () => {
                   {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="delivery-email" className={LABEL_CLASS}>E-mail (opcional)</Label>
+                  <Label htmlFor="delivery-email" className={LABEL_CLASS}>{paymentMethod === "online" ? "E-mail (obrigatório para Pix)" : "E-mail (opcional)"}</Label>
                   <Input
                     id="delivery-email"
                     type="email"
@@ -576,7 +736,7 @@ const DeliveryCheckoutPage = () => {
                   />
                   {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
                   <p className="text-xs text-muted-foreground mt-1">
-                    Para receber a confirmação do pedido.
+                    {paymentMethod === "online" ? "Necessário para gerar o Pix no Mercado Pago." : "Para receber a confirmação do pedido."}
                   </p>
                 </div>
                 <div>
@@ -810,13 +970,14 @@ const DeliveryCheckoutPage = () => {
                         paymentMethod === option.id
                           ? "border-[#C98D1B] bg-[#C98D1B]/10"
                           : "border-border hover:border-[#D9CFC0]"
-                      }`}
+                      } ${option.id === "online" && pixConfigured === false ? "opacity-60" : ""}`}
                     >
                       <input
                         type="radio"
                         name="delivery-payment"
                         value={option.id}
                         checked={paymentMethod === option.id}
+                        disabled={option.id === "online" && pixConfigured === false}
                         onChange={() => setPaymentMethod(option.id)}
                         className="mt-1 h-4 w-4 accent-[#C98D1B]"
                       />
@@ -824,6 +985,7 @@ const DeliveryCheckoutPage = () => {
                         <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                           {option.id === "dinheiro" && <Banknote size={16} />}
                           {option.id === "cartao_maquininha" && <CreditCard size={16} />}
+                          {option.id === "online" && <QrCode size={16} />}
                           {option.label}
                         </span>
                         <span className="block text-xs text-muted-foreground">{option.hint}</span>
@@ -844,12 +1006,22 @@ const DeliveryCheckoutPage = () => {
                     />
                   </div>
                 )}
-                {paymentMethod === "online" && (
+                {pixConfigured === false && (
                   <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                    O pagamento online ainda não está disponível. Por enquanto,
-                    escolha Dinheiro ou Cartão na maquininha para concluir o
-                    pedido.
+                    Pix online indisponível no momento. Escolha Dinheiro ou
+                    Cartão na maquininha para concluir o pedido.
                   </p>
+                )}
+                {paymentMethod === "online" && pixConfigured && (
+                  <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                    Ao confirmar, geramos o QR Code Pix do Mercado Pago.
+                    O pedido só é confirmado depois que o pagamento aprovar.
+                  </p>
+                )}
+                {pixAttempt?.payment_status === "pending" && (
+                  <Button type="button" variant="outline" className="w-full rounded-full" onClick={() => setPixOpen(true)}>
+                    Retomar Pix pendente {pixAttempt.code}
+                  </Button>
                 )}
               </section>
             </div>
@@ -1042,10 +1214,10 @@ const DeliveryCheckoutPage = () => {
                 <Button
                   type="button"
                   onClick={handleConfirm}
-                  disabled={processing || paymentMethod === "online" || belowMinimumOrder}
+                  disabled={processing || belowMinimumOrder || (paymentMethod === "online" && !pixConfigured)}
                   className="mt-6 h-auto w-full whitespace-normal rounded-full bg-primary px-4 py-3.5 text-center text-base font-semibold leading-tight text-primary-foreground hover:bg-wood-light"
                 >
-                  {processing ? "Confirmando..." : confirmLabel}
+                  {processing ? (paymentMethod === "online" ? "Gerando Pix..." : "Confirmando...") : confirmLabel}
                 </Button>
                 <p className="mt-3 text-center text-xs text-muted-foreground">
                   O pedido fica com status Solicitado e o envio no WhatsApp é
@@ -1056,6 +1228,54 @@ const DeliveryCheckoutPage = () => {
           </div>
         </div>
       </main>
+
+      <Dialog open={pixOpen} onOpenChange={setPixOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pague com Pix</DialogTitle>
+            <DialogDescription>
+              Pedido {pixAttempt?.code} · {pixAttempt ? formatBRL(Number(pixAttempt.total)) : ""}
+              {pixAttempt?.pix?.expiration ? ` · vence em ${new Date(pixAttempt.pix.expiration).toLocaleString("pt-BR")}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 text-center">
+            {pixAttempt?.pix?.qr_code_base64 ? (
+              <img
+                src={`data:image/png;base64,${pixAttempt.pix.qr_code_base64}`}
+                alt="QR Code Pix"
+                className="mx-auto h-56 w-56 rounded-xl border border-[#E7DCC6] bg-white p-2"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">Use o Pix copia e cola abaixo.</p>
+            )}
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#E7DCC6] p-3 text-left">
+              <p className="text-xs font-semibold text-muted-foreground">Pix copia e cola</p>
+              <p className="mt-1 break-all text-xs">{pixAttempt?.pix?.copy_paste || pixAttempt?.pix?.qr_code}</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full rounded-full"
+              onClick={async () => {
+                await navigator.clipboard.writeText(pixAttempt?.pix?.copy_paste || pixAttempt?.pix?.qr_code || "");
+                setPixCopied(true);
+                window.setTimeout(() => setPixCopied(false), 2500);
+              }}
+            >
+              {pixCopied ? <Check size={16} className="mr-2" /> : <Copy size={16} className="mr-2" />}
+              {pixCopied ? "Copiado!" : "Copiar código Pix"}
+            </Button>
+            <Button type="button" className="w-full rounded-full" disabled={pixChecking} onClick={() => void checkPixPayment(false)}>
+              <RefreshCw size={16} className="mr-2" />
+              {pixChecking ? "Verificando..." : "Já paguei, verificar"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Conferimos automaticamente a cada 5 segundos com esta tela aberta.
+              Se fechar, seu carrinho fica salvo e você pode retomar este Pix sem gerar outra cobrança.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Footer />
     </div>

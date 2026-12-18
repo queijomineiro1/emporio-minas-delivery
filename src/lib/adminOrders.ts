@@ -3,7 +3,9 @@
 //
 // O painel é exclusivo do delivery: os pedidos da loja (Supabase,
 // e-commerce) NÃO entram mais aqui. A lista vem só dos pedidos do
-// delivery (localStorage, checkout do delivery), no formato da
+// delivery — localStorage mesclado, na página de pedidos, com os
+// Pix online aprovados de delivery_orders (ver
+// deliveryOrdersRemote.ts) —, no formato da
 // tabela "Ver Pedidos" do painel lojista observado (CÓDIGO / DATA /
 // ORIGEM / CLIENTE / TOTAL / STATUS / AÇÃO). O fluxo de status é o
 // do painel lojista observado ao vivo em 03/12/2026, com UM passo a

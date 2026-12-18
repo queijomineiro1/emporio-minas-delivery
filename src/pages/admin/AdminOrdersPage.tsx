@@ -28,6 +28,17 @@
 // neste painel. Status canônicos, um valor por rótulo: Solicitado,
 // Aceito, Preparando, Pronto, Saiu P/ Entrega, Entregue & Pendente, Entregue
 // & Pago, Cancelado, Excluído — nenhum repetido no filtro nem no seletor.
+//
+// Fontes da lista: pedidos deste navegador (localStorage) MESCLADOS
+// com os pedidos Pix online aprovados do Supabase
+// (public.delivery_orders, leitura só de admin), deduplicando pelo
+// código com o remoto prevalecendo — assim o Pix pago aparece no
+// painel de qualquer aparelho, não só no navegador do cliente.
+// Pedido Pix pendente (Aguardando pagamento) não entra: só o
+// aprovado, como Solicitado ou no status já avançado no servidor.
+// Se a tabela ainda não existir ou a leitura falhar, a lista local
+// continua funcionando sozinha. Mudar o status de um pedido remoto
+// grava no servidor e também no localStorage, quando há cópia aqui.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Eye, Pencil, Printer, MessageCircle, Copy, Trash2,
@@ -50,12 +61,16 @@ import {
   DELIVERY_ORDER_STATUSES,
   DELIVERY_PAYMENT_LABELS,
   buildWhatsAppUrl,
-  deleteDeliveryOrder,
   loadDeliveryOrders,
   updateDeliveryOrderStatus,
   type DeliveryOrder,
   type DeliveryOrderStatus,
 } from "@/lib/deliveryOrder";
+import {
+  fetchRemoteDeliveryOrders,
+  mergeDeliveryOrders,
+  updateRemoteDeliveryOrderStatus,
+} from "@/lib/deliveryOrdersRemote";
 import {
   byStatus,
   inPeriod,
@@ -136,6 +151,16 @@ export default function AdminOrdersPage() {
 
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  // Erro da última leitura dos pedidos Pix no Supabase (tabela ainda
+  // não criada, sem permissão, rede). A lista local não quebra: o
+  // aviso discreto no rodapé explica o que está faltando.
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  // Última lista remota boa e seus códigos: numa falha transitória a
+  // lista mesclada mantém os Pix já conhecidos em vez de sumir com
+  // eles, e a mudança de status sabe quais códigos gravar no servidor.
+  const remoteOrdersRef = useRef<DeliveryOrder[]>([]);
+  const remoteCodesRef = useRef<Set<string>>(new Set());
+  const reloadInFlightRef = useRef(false);
 
   const [deliveryDetail, setDeliveryDetail] = useState<DeliveryOrder | null>(null);
 
@@ -267,58 +292,86 @@ export default function AdminOrdersPage() {
     return age >= 0 && age <= RECENT_NEW_WINDOW_MS;
   };
 
-  const reload = () => {
-    const orders = loadDeliveryOrders();
-    const seen = seenCodesRef.current;
-    if (!seen) {
-      // Primeira carga da sessão: marca todos os códigos como
-      // vistos, mas pedidos Solicitados recentes (últimos 10 minutos)
-      // contam como novos e alertam — é o pedido feito pouco antes
-      // de abrir o painel. O resto não alerta na abertura.
-      seenCodesRef.current = new Set(orders.map((o) => o.code));
-      const recent = orders.filter(isRecentlyCreated);
-      if (recent.length > 0) {
-        setNewOrderCodes((prev) =>
-          Array.from(new Set([...prev, ...recent.map((o) => o.code)]))
-        );
-        const s = settingsRef.current;
-        if (s.notifyNew) {
-          toast({
-            title: recent.length === 1 ? "Novo pedido!" : `${recent.length} novos pedidos!`,
-            description: recent.map((o) => o.code).join(", "),
-          });
-          // O som é tocado pelo loop (efeito sobre newOrderCodes):
-          // repete a cada 4 s até alguém dar andamento no pedido.
+  // Recarrega mesclando localStorage + Pix aprovados do Supabase
+  // (remoto prevalece no mesmo código). O alerta de pedido novo roda
+  // sobre a lista mesclada: Pix aprovado que chega com o painel
+  // aberto alerta igual a pedido local. Falha na leitura remota não
+  // quebra nada: mantém a última lista remota boa (vazia na primeira
+  // carga, ex.: tabela ainda não criada) e avisa no rodapé.
+  const reload = async () => {
+    if (reloadInFlightRef.current) return;
+    reloadInFlightRef.current = true;
+    try {
+      const local = loadDeliveryOrders();
+      const remote = await fetchRemoteDeliveryOrders();
+      if (remote.error) {
+        setRemoteError(remote.error);
+      } else {
+        remoteOrdersRef.current = remote.orders;
+        remoteCodesRef.current = new Set(remote.orders.map((o) => o.code));
+        setRemoteError(null);
+      }
+      const orders = mergeDeliveryOrders(local, remoteOrdersRef.current);
+      const seen = seenCodesRef.current;
+      if (!seen) {
+        // Primeira carga da sessão: marca todos os códigos como
+        // vistos, mas pedidos Solicitados recentes (últimos 10 minutos)
+        // contam como novos e alertam — é o pedido feito pouco antes
+        // de abrir o painel. O resto não alerta na abertura.
+        seenCodesRef.current = new Set(orders.map((o) => o.code));
+        const recent = orders.filter(isRecentlyCreated);
+        if (recent.length > 0) {
+          setNewOrderCodes((prev) =>
+            Array.from(new Set([...prev, ...recent.map((o) => o.code)]))
+          );
+          const s = settingsRef.current;
+          if (s.notifyNew) {
+            toast({
+              title: recent.length === 1 ? "Novo pedido!" : `${recent.length} novos pedidos!`,
+              description: recent.map((o) => o.code).join(", "),
+            });
+            // O som é tocado pelo loop (efeito sobre newOrderCodes):
+            // repete a cada 4 s até alguém dar andamento no pedido.
+          }
+        }
+      } else {
+        const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Solicitado");
+        for (const o of orders) seen.add(o.code);
+        if (fresh.length > 0) {
+          setNewOrderCodes((prev) => Array.from(new Set([...prev, ...fresh.map((o) => o.code)])));
+          const s = settingsRef.current;
+          if (s.notifyNew) {
+            toast({
+              title: fresh.length === 1 ? "Novo pedido!" : `${fresh.length} novos pedidos!`,
+              description: fresh.map((o) => o.code).join(", "),
+            });
+            // O som é tocado pelo loop (efeito sobre newOrderCodes):
+            // repete a cada 4 s até alguém dar andamento no pedido.
+          }
         }
       }
-    } else {
-      const fresh = orders.filter((o) => !seen.has(o.code) && o.status === "Solicitado");
-      for (const o of orders) seen.add(o.code);
-      if (fresh.length > 0) {
-        setNewOrderCodes((prev) => Array.from(new Set([...prev, ...fresh.map((o) => o.code)])));
-        const s = settingsRef.current;
-        if (s.notifyNew) {
-          toast({
-            title: fresh.length === 1 ? "Novo pedido!" : `${fresh.length} novos pedidos!`,
-            description: fresh.map((o) => o.code).join(", "),
-          });
-          // O som é tocado pelo loop (efeito sobre newOrderCodes):
-          // repete a cada 4 s até alguém dar andamento no pedido.
-        }
-      }
+      setDeliveryOrders(orders);
+      // Detalhe aberto acompanha a lista mesclada (ex.: status
+      // avançado em outro aparelho aparece sem fechar o pedido).
+      setDeliveryDetail((prev) =>
+        prev ? orders.find((o) => o.code === prev.code) ?? prev : prev
+      );
+    } finally {
+      reloadInFlightRef.current = false;
     }
-    setDeliveryOrders(orders);
   };
 
   useEffect(() => {
-    reload();
-    setLoading(false);
+    // Espera a primeira mesclagem (local + remoto) para o alerta de
+    // abertura julgar a lista completa, não só a local.
+    void reload().finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Atualização automática da lista, no modelo do painel lojista (30s).
   useEffect(() => {
     if (!settings.autoRefreshSeconds || settings.autoRefreshSeconds <= 0) return;
-    const id = setInterval(reload, settings.autoRefreshSeconds * 1000);
+    const id = setInterval(() => void reload(), settings.autoRefreshSeconds * 1000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.autoRefreshSeconds]);
@@ -362,26 +415,58 @@ export default function AdminOrdersPage() {
   const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const statusCounts = useMemo(() => byStatus(filtered), [filtered]);
 
-  const handleStatusChange = (row: UnifiedOrder, newStatus: string) => {
-    const status = newStatus as DeliveryOrderStatus;
-    clearNew(row.code);
-    updateDeliveryOrderStatus(row.code, status);
+  // Caminho único de mudança de status (linha, detalhe e excluir):
+  // atualiza a tela na hora, grava no localStorage quando há cópia
+  // neste navegador e, para pedido Pix remoto, grava também em
+  // delivery_orders. Se o servidor não confirmar, avisa e recarrega
+  // para a tela voltar ao status que está valendo lá.
+  const applyStatusChange = (
+    code: string,
+    status: DeliveryOrderStatus,
+    successTitle = "Status atualizado!"
+  ) => {
+    clearNew(code);
+    if (loadDeliveryOrders().some((o) => o.code === code)) {
+      updateDeliveryOrderStatus(code, status);
+    }
     setDeliveryOrders((prev) =>
-      prev.map((o) => (o.code === row.code ? { ...o, status } : o))
+      prev.map((o) => (o.code === code ? { ...o, status } : o))
     );
-    setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status } : prev));
-    toast({ title: "Status atualizado!" });
+    setDeliveryDetail((prev) => (prev?.code === code ? { ...prev, status } : prev));
+    if (!remoteCodesRef.current.has(code)) {
+      toast({ title: successTitle });
+      return;
+    }
+    void updateRemoteDeliveryOrderStatus(code, status).then((result) => {
+      if (result.ok) {
+        remoteOrdersRef.current = remoteOrdersRef.current.map((o) =>
+          o.code === code ? { ...o, status } : o
+        );
+        // Reaplica na tela: um reload no meio do caminho pode ter
+        // trazido o status antigo do servidor.
+        setDeliveryOrders((prev) =>
+          prev.map((o) => (o.code === code ? { ...o, status } : o))
+        );
+        setDeliveryDetail((prev) => (prev?.code === code ? { ...prev, status } : prev));
+        toast({ title: successTitle });
+      } else {
+        toast({
+          title: "Status não salvo no servidor",
+          description: result.error ?? "Tente de novo em instantes.",
+          variant: "destructive",
+        });
+        void reload();
+      }
+    });
+  };
+
+  const handleStatusChange = (row: UnifiedOrder, newStatus: string) => {
+    applyStatusChange(row.code, newStatus as DeliveryOrderStatus);
   };
 
   const handleDelete = (row: UnifiedOrder) => {
     if (!confirm(`Excluir o pedido ${row.code}? Ele ficará com o status Excluído.`)) return;
-    clearNew(row.code);
-    deleteDeliveryOrder(row.code);
-    setDeliveryOrders((prev) =>
-      prev.map((o) => (o.code === row.code ? { ...o, status: "Excluído" as DeliveryOrderStatus } : o))
-    );
-    setDeliveryDetail((prev) => (prev?.code === row.code ? { ...prev, status: "Excluído" as DeliveryOrderStatus } : prev));
-    toast({ title: "Pedido excluído!" });
+    applyStatusChange(row.code, "Excluído", "Pedido excluído!");
   };
 
   const handleCopyCode = (code: string) => {
@@ -566,7 +651,7 @@ export default function AdminOrdersPage() {
         >
           <SlidersHorizontal className="h-4 w-4" />
         </Button>
-        <Button variant="outline" size="icon" title="Atualizar página" onClick={reload}>
+        <Button variant="outline" size="icon" title="Atualizar página" onClick={() => void reload()}>
           <RefreshCw className="h-4 w-4" />
         </Button>
         <div className="flex rounded-md border overflow-hidden">
@@ -769,12 +854,20 @@ export default function AdminOrdersPage() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground text-center">
-        Só pedidos do delivery. O alerta de pedido novo (destaque
-        piscando + som em loop a cada 4 s até dar andamento) só dispara
-        para pedidos feitos neste mesmo navegador, com o painel aberto.
+        Só pedidos do delivery: os deste navegador e os Pix online
+        aprovados do Supabase (em qualquer aparelho). O alerta de
+        pedido novo (destaque piscando + som em loop a cada 4 s até
+        dar andamento) dispara para pedidos que chegam com o painel
+        aberto.
       </p>
+      {remoteError && (
+        <p className="text-xs text-amber-700 text-center">
+          Pedidos Pix online não puderam ser carregados agora;
+          mostrando os pedidos deste navegador.
+        </p>
+      )}
 
-      {/* Detalhe do pedido do delivery (origem: este navegador) */}
+      {/* Detalhe do pedido do delivery (local ou Pix remoto) */}
       <Dialog open={!!deliveryDetail} onOpenChange={(open) => !open && setDeliveryDetail(null)}>
         <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -794,14 +887,9 @@ export default function AdminOrdersPage() {
                 <Detail label="Status">
                   <Select
                     value={deliveryDetail.status}
-                    onValueChange={(v) => {
-                      const s = v as DeliveryOrderStatus;
-                      clearNew(deliveryDetail.code);
-                      updateDeliveryOrderStatus(deliveryDetail.code, s);
-                      setDeliveryOrders((prev) => prev.map((o) => (o.code === deliveryDetail.code ? { ...o, status: s } : o)));
-                      setDeliveryDetail({ ...deliveryDetail, status: s });
-                      toast({ title: "Status atualizado!" });
-                    }}
+                    onValueChange={(v) =>
+                      applyStatusChange(deliveryDetail.code, v as DeliveryOrderStatus)
+                    }
                   >
                     <SelectTrigger className="h-8 text-xs w-full">
                       <span>{statusMeta[deliveryDetail.status].label}</span>
@@ -925,8 +1013,9 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Origem: este navegador. A mudança de status fica salva aqui e
-                não vai ao Supabase nem à impressora.
+                {remoteCodesRef.current.has(deliveryDetail.code)
+                  ? "Origem: Supabase (Pix online aprovado). A mudança de status fica salva no servidor e, quando há cópia, neste navegador. Nada vai à impressora."
+                  : "Origem: este navegador. A mudança de status fica salva aqui e não vai ao Supabase nem à impressora."}
               </p>
             </div>
           )}
@@ -1055,8 +1144,8 @@ export default function AdminOrdersPage() {
               O som do alerta repete em loop a cada 4 segundos até você
               abrir o pedido ou mudar o status dele. O som só toca depois
               que você já clicou em algum lugar da página (regra do
-              navegador). O alerta só dispara para pedidos feitos neste
-              mesmo navegador, com o painel aberto.
+              navegador). O alerta dispara para pedidos que chegam com
+              o painel aberto, incluindo Pix online aprovado.
             </p>
             <p className="text-xs text-muted-foreground sm:col-span-2">
               As preferências ficam salvas.

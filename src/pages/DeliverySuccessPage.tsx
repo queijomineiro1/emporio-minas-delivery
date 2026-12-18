@@ -185,7 +185,9 @@ const DeliverySuccessPage = () => {
                   Pagamento: {DELIVERY_PAYMENT_LABELS[order.paymentMethod]}
                   {order.paymentMethod === "dinheiro" && order.changeFor
                     ? ` - troco para ${order.changeFor}`
-                    : ""}
+                    : order.paymentMethod === "online" && order.paymentStatus === "approved"
+                      ? " pago"
+                      : ""}
                 </p>
                 {order.notes && <p className="text-[#786C60]">Observação: {order.notes}</p>}
               </div>
