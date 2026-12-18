@@ -456,6 +456,17 @@ export default function AdminMercadoPagoPage() {
             </p>
           </div>
 
+          {isConfigured && (
+            <div className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              <p>
+                <strong>Configuração salva.</strong> Ver o Access Token em branco
+                depois de salvar é esperado: o valor fica oculto por segurança.
+                Só cole novamente para trocar o token ou testar a conexão.
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="mercadopago-environment">Ambiente</Label>
             <Select
@@ -513,7 +524,15 @@ export default function AdminMercadoPagoPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="mercadopago-access-token">Access Token</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="mercadopago-access-token">Access Token</Label>
+              {isConfigured && (
+                <Badge className="border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600">
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                  Salvo
+                </Badge>
+              )}
+            </div>
             <div className="flex gap-2">
               <Input
                 id="mercadopago-access-token"
@@ -525,7 +544,7 @@ export default function AdminMercadoPagoPage() {
                 }}
                 placeholder={
                   isConfigured
-                    ? "Deixe em branco para manter o token atual"
+                    ? "Token salvo e oculto. Em branco mantém o atual"
                     : "Cole o Access Token"
                 }
                 autoComplete="new-password"
@@ -548,7 +567,7 @@ export default function AdminMercadoPagoPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               {isConfigured
-                ? "O token salvo não é exibido. Para trocar ou testar, cole o token novamente."
+                ? "Campo em branco é esperado: o token salvo fica oculto. Só cole novamente para trocar ou testar."
                 : "Token secreto da aplicação. Ele não será exibido depois de salvar."}
             </p>
           </div>
@@ -656,7 +675,15 @@ export default function AdminMercadoPagoPage() {
           </ol>
 
           <div className="space-y-2">
-            <Label htmlFor="mercadopago-webhook-secret">Webhook Secret</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="mercadopago-webhook-secret">Webhook Secret</Label>
+              {(isConfigured || status?.webhook_enabled) && (
+                <Badge variant="outline">
+                  <Lock className="mr-1 h-3.5 w-3.5" />
+                  Oculto por segurança
+                </Badge>
+              )}
+            </div>
             <div className="flex gap-2">
               <Input
                 id="mercadopago-webhook-secret"
@@ -664,8 +691,8 @@ export default function AdminMercadoPagoPage() {
                 value={webhookSecret}
                 onChange={(event) => setWebhookSecret(event.target.value)}
                 placeholder={
-                  isConfigured
-                    ? "Deixe em branco para manter o secret atual"
+                  isConfigured || status?.webhook_enabled
+                    ? "Secret salvo fica oculto. Em branco mantém o atual"
                     : "Cole a assinatura secreta do webhook, se o Mercado Pago gerar"
                 }
                 autoComplete="new-password"
@@ -692,8 +719,9 @@ export default function AdminMercadoPagoPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               Campo opcional. É a assinatura secreta usada para confirmar que a
-              notificação veio mesmo do Mercado Pago. O valor salvo não volta a
-              aparecer; em branco mantém o atual.
+              notificação veio mesmo do Mercado Pago. Depois de salvar, ver este
+              campo em branco é esperado: o secret fica oculto e deixar em branco
+              mantém o atual. Só cole novamente para trocar.
             </p>
           </div>
 
